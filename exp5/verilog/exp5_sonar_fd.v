@@ -1,0 +1,80 @@
+module exp5_sonar_fd #(
+    parameter integer PERIODO_2S = 100000000
+) (
+    input  wire       clock,
+    input  wire       reset,
+    input  wire       medir,
+    input  wire       iniciar_tx,
+    input  wire       avancar_posicao,
+    input  wire       habilitar_tempo,
+    input  wire       echo,
+    output wire       trigger,
+    output wire       pwm,
+    output wire       saida_serial,
+    output wire       fim_medida,
+    output wire       fim_tx,
+    output wire       fim_2seg,
+    output wire [2:0] db_posicao
+);
+
+    wire [2:0] posicao;
+    wire [23:0] angulo_ascii;
+    wire [11:0] distancia_bcd;
+    wire [3:0] estado_medida;
+
+    contador_posicoes_8 U_CONTADOR_POSICOES (
+        .clock  (clock),
+        .reset  (reset),
+        .avance (avancar_posicao),
+        .posicao(posicao)
+    );
+
+    rom_angulos_8x24 U_ROM_ANGULOS (
+        .endereco(posicao),
+        .saida   (angulo_ascii)
+    );
+
+    controle_servo_8 U_SERVO (
+        .clock      (clock),
+        .reset      (reset),
+        .posicao    (posicao),
+        .controle   (pwm),
+        .db_controle(),
+        .db_reset   (),
+        .db_posicao ()
+    );
+
+    interface_hcsr04 U_SENSOR (
+        .clock    (clock),
+        .reset    (reset),
+        .medir    (medir),
+        .echo     (echo),
+        .trigger  (trigger),
+        .medida   (distancia_bcd),
+        .pronto   (fim_medida),
+        .db_estado(estado_medida)
+    );
+
+    transmite_dados_sonar U_TX_BLOCO (
+        .clock        (clock),
+        .reset        (reset),
+        .partida      (iniciar_tx),
+        .angulo_ascii (angulo_ascii),
+        .distancia_bcd(distancia_bcd),
+        .saida_serial (saida_serial),
+        .fim_tx       (fim_tx),
+        .db_estado    ()
+    );
+
+    temporizador_sonar #(
+        .DURACAO(PERIODO_2S)
+    ) U_TEMPORIZADOR (
+        .clock   (clock),
+        .reset   (reset),
+        .habilita(habilitar_tempo),
+        .fim_2seg(fim_2seg)
+    );
+
+    assign db_posicao = posicao;
+
+endmodule
