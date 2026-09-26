@@ -10,7 +10,9 @@
  * --------------------------------------------------------------------------
  */
  
-module interface_hcsr04 (
+module interface_hcsr04 #(
+    parameter integer TIMEOUT_ECHO_CICLOS = 1900000
+) (
     input wire         clock,
     input wire         reset,
     input wire         medir,
@@ -26,6 +28,7 @@ module interface_hcsr04 (
     wire        s_gera;
     wire        s_registra;
     wire        s_fim_medida;
+    wire        s_sem_echo;
     wire [11:0] s_medida;
     wire        s_zera_fd;
 
@@ -33,7 +36,9 @@ module interface_hcsr04 (
     assign s_zera_fd = reset | s_zera;
 
     // Unidade de controle
-    interface_hcsr04_uc U1 (
+    interface_hcsr04_uc #(
+        .TIMEOUT_ECHO_CICLOS(TIMEOUT_ECHO_CICLOS)
+    ) U1 (
         .clock     (clock       ),
         .reset     (reset       ),
         .medir     (medir       ),
@@ -43,6 +48,7 @@ module interface_hcsr04 (
         .gera      (s_gera      ),
         .registra  (s_registra  ),
         .pronto    (pronto      ),
+        .sem_echo  (s_sem_echo  ),
         .db_estado (db_estado   )
     );
 
@@ -53,6 +59,7 @@ module interface_hcsr04 (
         .zera      (s_zera_fd   ),
         .gera      (s_gera      ),
         .registra  (s_registra  ),
+        .sem_echo  (s_sem_echo  ),
         .fim_medida(s_fim_medida),
         .trigger   (trigger     ),
         .fim       (            ),  // (desconectado)

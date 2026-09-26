@@ -7,7 +7,9 @@
  * --------------------------------------------------------------------------
  */
 
-module interface_hcsr04_uc (
+module interface_hcsr04_uc #(
+    parameter integer TIMEOUT_ECHO_CICLOS = 1900000
+) (
     input  wire       clock,
     input  wire       reset,
     input  wire       medir,
@@ -17,10 +19,13 @@ module interface_hcsr04_uc (
     output reg        gera,
     output reg        registra,
     output reg        pronto,
+    output reg        sem_echo,
     output reg  [3:0] db_estado
 );
 
     reg [2:0] Eatual, Eprox;
+    reg [31:0] contador_timeout;
+    wire timeout_echo = (contador_timeout >= TIMEOUT_ECHO_CICLOS - 1);
 
     localparam INICIAL       = 3'b000;
     localparam PREPARACAO    = 3'b001;
@@ -37,6 +42,24 @@ module interface_hcsr04_uc (
             Eatual <= Eprox;
     end
 
+    always @(posedge clock or posedge reset) begin
+        if (reset)
+            contador_timeout <= 32'd0;
+        else if (Eatual != ESPERA_ECHO)
+            contador_timeout <= 32'd0;
+        else if (contador_timeout < TIMEOUT_ECHO_CICLOS)
+            contador_timeout <= contador_timeout + 1'b1;
+    end
+
+    always @(posedge clock or posedge reset) begin
+        if (reset)
+            sem_echo <= 1'b0;
+        else if (Eatual == ESPERA_ECHO && timeout_echo && !echo)
+            sem_echo <= 1'b1;
+        else if (Eatual == ARMAZENAMENTO)
+            sem_echo <= 1'b0;
+    end
+
     always @(*) begin
         case (Eatual)
             INICIAL:
@@ -48,8 +71,14 @@ module interface_hcsr04_uc (
             ENVIA_TRIGGER:
                 Eprox = ESPERA_ECHO;
 
-            ESPERA_ECHO:
-                Eprox = echo ? MEDIDA : ESPERA_ECHO;
+            ESPERA_ECHO: begin
+                if (echo)
+                    Eprox = MEDIDA;
+                else if (timeout_echo)
+                    Eprox = ARMAZENAMENTO;
+                else
+                    Eprox = ESPERA_ECHO;
+            end
 
             MEDIDA:
                 Eprox = fim_medida ? ARMAZENAMENTO : MEDIDA;

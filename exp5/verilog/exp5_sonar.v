@@ -1,5 +1,6 @@
 module exp5_sonar #(
-    parameter integer PERIODO_2S = 100000000
+    parameter integer PERIODO_2S = 100000000,
+    parameter integer TIMEOUT_ECHO_CICLOS = 1900000
 ) (
     input  wire clock,
     input  wire reset,
@@ -38,7 +39,8 @@ module exp5_sonar #(
     );
 
     exp5_sonar_fd #(
-        .PERIODO_2S(PERIODO_2S)
+        .PERIODO_2S(PERIODO_2S),
+        .TIMEOUT_ECHO_CICLOS(TIMEOUT_ECHO_CICLOS)
     ) U_FD (
         .clock          (clock),
         .reset          (reset_sistema),

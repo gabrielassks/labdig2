@@ -14,8 +14,11 @@ Estrutura geral do testbench do circuito da Sistema de Sonar
 8.4     gera pulso Echo com largura definida no caso de teste
 8.5     espera pelo final do ciclo (fim_posicao=1)
 8.6     espera 100us entre casos de teste
-9.  ajustar ligar=0
-10. espera 100us antes de finalizar a simulacao
+8.7     em um caso, nao gerar ECHO e verificar que o timeout encerra a medida,
+		transmite distancia 000 e permite continuar a varredura
+9.  em uma transmissao, desacionar LIGAR no meio de um caractere e verificar
+	que a saida serial volta ao repouso e o sistema para imediatamente
+10. verificar que o temporizador termina exatamente apos PERIODO_TESTE ciclos
 11. fim da simulacao
 
 DICAS: 

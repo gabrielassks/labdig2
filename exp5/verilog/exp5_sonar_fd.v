@@ -1,5 +1,6 @@
 module exp5_sonar_fd #(
-    parameter integer PERIODO_2S = 100000000
+    parameter integer PERIODO_2S = 100000000,
+    parameter integer TIMEOUT_ECHO_CICLOS = 1900000
 ) (
     input  wire       clock,
     input  wire       reset,
@@ -44,7 +45,9 @@ module exp5_sonar_fd #(
         .db_posicao ()
     );
 
-    interface_hcsr04 U_SENSOR (
+    interface_hcsr04 #(
+        .TIMEOUT_ECHO_CICLOS(TIMEOUT_ECHO_CICLOS)
+    ) U_SENSOR (
         .clock    (clock),
         .reset    (reset),
         .medir    (medir),

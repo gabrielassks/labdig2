@@ -5,6 +5,7 @@ module exp5_sonar_tb;
     parameter integer PERIODO_TESTE = 10000;
     localparam CLOCK_PERIOD = 20;
     localparam BIT_TIME = 8680;
+    localparam integer TIMEOUT_ECHO_TESTE = 25000;
 
     reg clock = 1'b0;
     reg reset = 1'b1;
@@ -18,6 +19,7 @@ module exp5_sonar_tb;
     reg [23:0] angulos_esperados [0:7];
     integer quantidade_fim_posicao = 0;
     integer quantidade_bordas_seriais = 0;
+    integer ciclos_temporizador = 0;
     integer bordas_antes_desligar;
     integer stim_frame_index;
     integer receive_frame_index;
@@ -29,7 +31,8 @@ module exp5_sonar_tb;
     always #(CLOCK_PERIOD/2) clock = ~clock;
 
     exp5_sonar #(
-        .PERIODO_2S(PERIODO_TESTE)
+        .PERIODO_2S(PERIODO_TESTE),
+        .TIMEOUT_ECHO_CICLOS(TIMEOUT_ECHO_TESTE)
     ) dut (
         .clock       (clock),
         .reset       (reset),
@@ -47,6 +50,17 @@ module exp5_sonar_tb;
     always @(negedge saida_serial)
         if (ligar)
             quantidade_bordas_seriais = quantidade_bordas_seriais + 1;
+
+    always @(posedge clock) begin
+        if (!dut.U_FD.habilitar_tempo)
+            ciclos_temporizador <= 0;
+        else begin
+            ciclos_temporizador <= ciclos_temporizador + 1;
+            if (dut.U_FD.fim_2seg && ciclos_temporizador != PERIODO_TESTE)
+                $fatal(1, "Temporizador terminou apos %0d ciclos; esperado %0d",
+                       ciclos_temporizador, PERIODO_TESTE);
+        end
+    end
 
     task automatic recebe_caractere(output reg [6:0] caractere);
         reg paridade;
@@ -104,7 +118,7 @@ module exp5_sonar_tb;
 
         fork
             begin
-                for (stim_frame_index = 0; stim_frame_index < 9;
+                for (stim_frame_index = 0; stim_frame_index < 10;
                      stim_frame_index = stim_frame_index + 1) begin
                     @(posedge trigger);
                     instante_trigger = $time;
@@ -116,10 +130,12 @@ module exp5_sonar_tb;
                         (PERIODO_TESTE - 1) * CLOCK_PERIOD)
                         $fatal(1, "Temporizador menor que %0d ciclos", PERIODO_TESTE);
 
-                    #400_000;
-                    echo = 1'b1;
-                    #294_000;
-                    echo = 1'b0;
+                    if (stim_frame_index < 9) begin
+                        #400_000;
+                        echo = 1'b1;
+                        #294_000;
+                        echo = 1'b0;
+                    end
                     wait (fim_posicao);
                     instante_fim_posicao = $time;
                     #1;
@@ -131,13 +147,20 @@ module exp5_sonar_tb;
                         #100_000;
                 end
 
+                @(posedge trigger);
+                #400_000;
+                echo = 1'b1;
+                #294_000;
+                echo = 1'b0;
+                @(negedge saida_serial);
+                #(BIT_TIME * 3);
                 bordas_antes_desligar = quantidade_bordas_seriais;
                 ligar = 1'b0;
                 #1;
                 if (trigger !== 1'b0 || saida_serial !== 1'b1 || fim_posicao !== 1'b0)
                     $fatal(1, "Saidas nao foram interrompidas ao desligar");
                 #500_000;
-                if (quantidade_fim_posicao != 9 ||
+                if (quantidade_fim_posicao != 10 ||
                     quantidade_bordas_seriais != bordas_antes_desligar)
                     $fatal(1, "Houve atividade depois de desligar");
 
@@ -146,7 +169,7 @@ module exp5_sonar_tb;
             end
 
             begin
-                for (receive_frame_index = 0; receive_frame_index < 9;
+                for (receive_frame_index = 0; receive_frame_index < 10;
                      receive_frame_index = receive_frame_index + 1) begin
                     for (char_index = 0; char_index < 8; char_index = char_index + 1) begin
                         case (char_index)
@@ -156,7 +179,7 @@ module exp5_sonar_tb;
                             3: verifica_caractere(7'h2c);
                             4: verifica_caractere(7'h30);
                             5: verifica_caractere(7'h30);
-                            6: verifica_caractere(7'h35);
+                            6: verifica_caractere(receive_frame_index == 9 ? 7'h30 : 7'h35);
                             7: verifica_caractere(7'h23);
                         endcase
                     end

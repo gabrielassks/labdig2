@@ -17,6 +17,7 @@ module interface_hcsr04_fd (
     input wire         zera,
     input wire         gera,
     input wire         registra,
+    input wire         sem_echo,
     output wire        fim_medida,
     output wire        trigger,
     output wire        fim,
@@ -25,6 +26,7 @@ module interface_hcsr04_fd (
 
     // Sinais internos
     wire [11:0] s_medida;
+    wire [11:0] s_medida_registrada = sem_echo ? 12'd0 : s_medida;
 
     // (U1) pulso de 10us (500 clocks de 20ns)
     gerador_pulso #(
@@ -60,7 +62,7 @@ module interface_hcsr04_fd (
         .clock  (clock    ),
         .clear  (zera     ),
         .enable (registra ),
-        .D      (s_medida ),
+        .D      (s_medida_registrada ),
         .Q      (distancia)
     );
 
