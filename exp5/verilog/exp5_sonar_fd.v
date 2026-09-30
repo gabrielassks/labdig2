@@ -15,7 +15,9 @@ module exp5_sonar_fd #(
     output wire       fim_medida,
     output wire       fim_tx,
     output wire       fim_2seg,
-    output wire [2:0] db_posicao
+    output wire [2:0] db_posicao,
+    output wire [3:0] db_estado_sensor,
+    output wire [11:0] db_distancia
 );
 
     wire [2:0] posicao;
@@ -79,5 +81,7 @@ module exp5_sonar_fd #(
     );
 
     assign db_posicao = posicao;
+    assign db_estado_sensor = estado_medida;
+    assign db_distancia = distancia_bcd;
 
 endmodule

@@ -15,6 +15,11 @@ module exp5_sonar_tb;
     wire pwm;
     wire saida_serial;
     wire fim_posicao;
+    wire [6:0] HEX5;
+    wire [6:0] HEX4;
+    wire [6:0] HEX2;
+    wire [6:0] HEX1;
+    wire [6:0] HEX0;
 
     reg [23:0] angulos_esperados [0:7];
     integer quantidade_fim_posicao = 0;
@@ -27,6 +32,12 @@ module exp5_sonar_tb;
     reg [6:0] recebido;
     time instante_fim_posicao;
     time instante_trigger;
+
+    wire [6:0] HEX5_esperado;
+    wire [6:0] HEX4_esperado;
+    wire [6:0] HEX2_esperado;
+    wire [6:0] HEX1_esperado;
+    wire [6:0] HEX0_esperado;
 
     always #(CLOCK_PERIOD/2) clock = ~clock;
 
@@ -41,8 +52,33 @@ module exp5_sonar_tb;
         .trigger     (trigger),
         .pwm         (pwm),
         .saida_serial(saida_serial),
-        .fim_posicao (fim_posicao)
+        .fim_posicao (fim_posicao),
+        .HEX5        (HEX5),
+        .HEX4        (HEX4),
+        .HEX2        (HEX2),
+        .HEX1        (HEX1),
+        .HEX0        (HEX0)
     );
+
+    hexa7seg H5_ESPERADO (.hexa(dut.db_estado),
+                          .display(HEX5_esperado));
+    hexa7seg H4_ESPERADO (.hexa(dut.db_estado_sensor),
+                          .display(HEX4_esperado));
+    hexa7seg H2_ESPERADO (.hexa(dut.db_distancia[11:8]),
+                          .display(HEX2_esperado));
+    hexa7seg H1_ESPERADO (.hexa(dut.db_distancia[7:4]),
+                          .display(HEX1_esperado));
+    hexa7seg H0_ESPERADO (.hexa(dut.db_distancia[3:0]),
+                          .display(HEX0_esperado));
+
+    always @(negedge clock) begin
+        if (HEX5 !== HEX5_esperado ||
+            HEX4 !== HEX4_esperado ||
+            HEX2 !== HEX2_esperado ||
+            HEX1 !== HEX1_esperado ||
+            HEX0 !== HEX0_esperado)
+            $fatal(1, "Displays nao correspondem aos estados/distancia internos");
+    end
 
     always @(posedge fim_posicao)
         quantidade_fim_posicao = quantidade_fim_posicao + 1;
@@ -148,6 +184,14 @@ module exp5_sonar_tb;
                 end
 
                 @(posedge trigger);
+                instante_trigger = $time;
+                if (dut.U_FD.db_posicao !== 3'd2)
+                    $fatal(1, "Varredura nao avancou apos timeout; esperado posicao 2, recebido %0d",
+                           dut.U_FD.db_posicao);
+                if (instante_trigger - instante_fim_posicao <
+                    (PERIODO_TESTE - 1) * CLOCK_PERIOD)
+                    $fatal(1, "Nova medida apos timeout iniciou antes do intervalo configurado");
+
                 #400_000;
                 echo = 1'b1;
                 #294_000;

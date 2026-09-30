@@ -9,7 +9,12 @@ module exp5_sonar #(
     output wire trigger,
     output wire pwm,
     output wire saida_serial,
-    output wire fim_posicao
+    output wire fim_posicao,
+    output wire [6:0] HEX5,
+    output wire [6:0] HEX4,
+    output wire [6:0] HEX2,
+    output wire [6:0] HEX1,
+    output wire [6:0] HEX0
 );
 
     wire reset_sistema = reset | ~ligar;
@@ -22,6 +27,33 @@ module exp5_sonar #(
     wire fim_2seg;
     wire [2:0] db_posicao;
     wire [3:0] db_estado;
+    wire [3:0] db_estado_sensor;
+    wire [11:0] db_distancia;
+
+    hexa7seg H5 (
+        .hexa   (db_estado),
+        .display(HEX5)
+    );
+
+    hexa7seg H4 (
+        .hexa   (db_estado_sensor),
+        .display(HEX4)
+    );
+
+    hexa7seg H2 (
+        .hexa   (db_distancia[11:8]),
+        .display(HEX2)
+    );
+
+    hexa7seg H1 (
+        .hexa   (db_distancia[7:4]),
+        .display(HEX1)
+    );
+
+    hexa7seg H0 (
+        .hexa   (db_distancia[3:0]),
+        .display(HEX0)
+    );
 
     exp5_sonar_uc U_UC (
         .clock          (clock),
@@ -55,7 +87,9 @@ module exp5_sonar #(
         .fim_medida     (fim_medida),
         .fim_tx         (fim_tx),
         .fim_2seg       (fim_2seg),
-        .db_posicao     (db_posicao)
+        .db_posicao     (db_posicao),
+        .db_estado_sensor(db_estado_sensor),
+        .db_distancia   (db_distancia)
     );
 
 endmodule
