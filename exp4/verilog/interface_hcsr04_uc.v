@@ -58,7 +58,6 @@ module interface_hcsr04_uc (
                 Eprox = FINAL_MEDIDA;
 
             // PRONTO permanece ativo ate o inicio de uma nova medida.
-            // Assim a placa indica de forma visivel que ha uma medida valida.
             FINAL_MEDIDA:
                 Eprox = medir ? PREPARACAO : FINAL_MEDIDA;
 
