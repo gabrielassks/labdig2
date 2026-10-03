@@ -22,7 +22,13 @@ module exp6_sonar_fd #(
     output wire [11:0] db_distancia,
     output wire       rx_pronto,
     output wire [6:0] rx_dados,
-    output wire       rx_paridade_par
+    output wire       rx_paridade_par,
+    output wire [23:0] db_angulo_ascii,
+    output wire [3:0] db_estado_tx_sonar,
+    output wire [2:0] db_indice_tx,
+    output wire [6:0] db_dado_tx,
+    output wire [3:0] db_estado_tx,
+    output wire [3:0] db_estado_rx
 );
 
     wire [2:0] posicao;
@@ -30,6 +36,11 @@ module exp6_sonar_fd #(
     wire [11:0] distancia_bcd;
     wire [3:0] estado_medida;
     wire rx_paridade;
+    wire [3:0] estado_tx_sonar;
+    wire [2:0] indice_tx;
+    wire [6:0] dado_tx;
+    wire [3:0] estado_tx;
+    wire [3:0] estado_rx;
 
     contador_posicoes_8 U_CONTADOR_POSICOES (
         .clock  (clock),
@@ -74,7 +85,10 @@ module exp6_sonar_fd #(
         .distancia_bcd(distancia_bcd),
         .saida_serial (saida_serial),
         .fim_tx       (fim_tx),
-        .db_estado    ()
+        .db_estado           (estado_tx_sonar),
+        .db_indice           (indice_tx),
+        .db_dados_ascii      (dado_tx),
+        .db_estado_caractere (estado_tx)
     );
 
     rx_serial_7E1 U_RX_SERIAL (
@@ -87,7 +101,7 @@ module exp6_sonar_fd #(
         .paridade_par(rx_paridade_par),
         .db_clock    (),
         .db_tick     (),
-        .db_estado   ()
+        .db_estado   (estado_rx)
     );
 
     contador_m #(
@@ -106,5 +120,11 @@ module exp6_sonar_fd #(
     assign db_posicao = posicao;
     assign db_estado_sensor = estado_medida;
     assign db_distancia = distancia_bcd;
+    assign db_angulo_ascii = angulo_ascii;
+    assign db_estado_tx_sonar = estado_tx_sonar;
+    assign db_indice_tx = indice_tx;
+    assign db_dado_tx = dado_tx;
+    assign db_estado_tx = estado_tx;
+    assign db_estado_rx = estado_rx;
 
 endmodule

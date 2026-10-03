@@ -14,8 +14,8 @@ module exp6_sonar_uc (
     output reg        zera_tempo,
     output reg        conta_tempo,
     output reg        fim_posicao,
-    output wire       db_modo,       // Alterado para wire
-    output wire [3:0] db_estado      // Alterado para wire
+    output wire       db_modo,
+    output wire [3:0] db_estado
 );
 
     // Definição dos Estados (Otimizados com fluxo compartilhado)
@@ -28,9 +28,8 @@ module exp6_sonar_uc (
     localparam FINAL_CICLO      = 4'h6;
     localparam ESPERA_INTERVALO = 4'h7;
 
-    // Inicialização estática para evitar problema de tempo 0 ns no ModelSim
-    reg [3:0] estado = INICIAL, proximo_estado;
-    reg modo_atencao = 1'b0;
+    reg [3:0] estado, proximo_estado;
+    reg modo_atencao;
 
     // Atribuição contínua para os sinais de depuração
     assign db_modo   = modo_atencao;
@@ -133,9 +132,6 @@ module exp6_sonar_uc (
                 conta_tempo = 1'b1;
             end
 
-            default: begin
-                // Mantém os defaults inicializados no topo do bloco
-            end
         endcase
     end
 

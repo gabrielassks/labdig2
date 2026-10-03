@@ -15,9 +15,10 @@ module exp6_sonar_tb;
     wire pwm;
     wire saida_serial;
     wire fim_posicao;
-    wire db_modo;
+    wire [9:0] LEDR;
     wire [6:0] HEX5;
     wire [6:0] HEX4;
+    wire [6:0] HEX3;
     wire [6:0] HEX2;
     wire [6:0] HEX1;
     wire [6:0] HEX0;
@@ -36,6 +37,7 @@ module exp6_sonar_tb;
 
     wire [6:0] HEX5_esperado;
     wire [6:0] HEX4_esperado;
+    wire [6:0] HEX3_esperado;
     wire [6:0] HEX2_esperado;
     wire [6:0] HEX1_esperado;
     wire [6:0] HEX0_esperado;
@@ -49,24 +51,28 @@ module exp6_sonar_tb;
         .clock       (clock),
         .reset       (reset),
         .ligar       (ligar),
+        .sel_mux     (2'b00),
         .entrada_serial(entrada_serial),
         .echo        (echo),
         .trigger     (trigger),
         .pwm         (pwm),
         .saida_serial(saida_serial),
         .fim_posicao (fim_posicao),
-        .db_modo     (db_modo),
+        .LEDR        (LEDR),
         .HEX5        (HEX5),
         .HEX4        (HEX4),
+        .HEX3        (HEX3),
         .HEX2        (HEX2),
         .HEX1        (HEX1),
         .HEX0        (HEX0)
     );
 
-    hexa7seg H5_ESPERADO (.hexa(dut.db_estado),
+    hexa7seg H5_ESPERADO (.hexa({1'b0, dut.db_posicao}),
                           .display(HEX5_esperado));
     hexa7seg H4_ESPERADO (.hexa(dut.db_estado_sensor),
                           .display(HEX4_esperado));
+    hexa7seg H3_ESPERADO (.hexa({pwm, echo, trigger, dut.db_modo}),
+                          .display(HEX3_esperado));
     hexa7seg H2_ESPERADO (.hexa(dut.db_distancia[11:8]),
                           .display(HEX2_esperado));
     hexa7seg H1_ESPERADO (.hexa(dut.db_distancia[7:4]),
@@ -75,11 +81,12 @@ module exp6_sonar_tb;
                           .display(HEX0_esperado));
 
     always @(negedge clock) begin
-        if (db_modo !== 1'b0)
+        if (dut.db_modo !== 1'b0)
             $fatal(1, "Modo mudou sem comando serial");
 
         if (HEX5 !== HEX5_esperado ||
             HEX4 !== HEX4_esperado ||
+            HEX3 !== HEX3_esperado ||
             HEX2 !== HEX2_esperado ||
             HEX1 !== HEX1_esperado ||
             HEX0 !== HEX0_esperado)

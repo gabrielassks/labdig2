@@ -6,7 +6,10 @@ module transmite_dados_sonar (
     input  wire [11:0] distancia_bcd,
     output wire        saida_serial,
     output reg         fim_tx,
-    output reg  [3:0]  db_estado
+    output reg  [3:0]  db_estado,
+    output wire [2:0]  db_indice,
+    output wire [6:0]  db_dados_ascii,
+    output wire [3:0]  db_estado_caractere
 );
 
     localparam AGUARDA    = 3'd0;
@@ -95,6 +98,10 @@ module transmite_dados_sonar (
         if (estado == FINALIZA)
             fim_tx = 1'b1;
     end
+
+    assign db_indice = indice;
+    assign db_dados_ascii = dados_ascii;
+    assign db_estado_caractere = estado_caractere;
 
     tx_serial_7E1_core U_TX_SERIAL (
         .clock       (clock),

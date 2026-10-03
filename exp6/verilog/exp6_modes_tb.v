@@ -15,8 +15,8 @@ module exp6_modes_tb;
     wire pwm;
     wire saida_serial;
     wire fim_posicao;
-    wire db_modo;
-    wire [6:0] HEX5, HEX4, HEX2, HEX1, HEX0;
+    wire [9:0] LEDR;
+    wire [6:0] HEX5, HEX4, HEX3, HEX2, HEX1, HEX0;
 
     integer ciclos_fim_posicao = 0;
     integer pulsos_trigger = 0;
@@ -35,15 +35,17 @@ module exp6_modes_tb;
         .clock         (clock),
         .reset         (reset),
         .ligar         (ligar),
+        .sel_mux       (2'b00),
         .entrada_serial(entrada_serial),
         .echo          (echo),
         .trigger       (trigger),
         .pwm           (pwm),
         .saida_serial  (saida_serial),
         .fim_posicao   (fim_posicao),
-        .db_modo       (db_modo),
+        .LEDR          (LEDR),
         .HEX5          (HEX5),
         .HEX4          (HEX4),
+        .HEX3          (HEX3),
         .HEX2          (HEX2),
         .HEX1          (HEX1),
         .HEX0          (HEX0)
@@ -97,11 +99,11 @@ module exp6_modes_tb;
         integer ciclos;
         begin
             ciclos = 0;
-            while ((db_modo !== modo_esperado) && (ciclos < 100000)) begin
+            while ((dut.db_modo !== modo_esperado) && (ciclos < 100000)) begin
                 @(posedge clock);
                 ciclos = ciclos + 1;
             end
-            if (db_modo !== modo_esperado)
+            if (dut.db_modo !== modo_esperado)
                 $fatal(1, "Timeout esperando db_modo=%0d", modo_esperado);
         end
     endtask
@@ -113,16 +115,16 @@ module exp6_modes_tb;
         ligar = 1'b1;
 
         wait (ciclos_fim_posicao >= 1);
-        if (db_modo !== 1'b0)
+        if (dut.db_modo !== 1'b0)
             $fatal(1, "O sonar nao iniciou no modo de localizacao");
         posicao_pausada = dut.U_FD.db_posicao;
 
         envia_caractere(7'h41, 1'b0);
-        if (db_modo !== 1'b0)
+        if (dut.db_modo !== 1'b0)
             $fatal(1, "Caractere maiusculo alterou o modo");
 
         envia_caractere(7'h61, 1'b1);
-        if (db_modo !== 1'b0)
+        if (dut.db_modo !== 1'b0)
             $fatal(1, "Comando com paridade invalida alterou o modo");
 
         envia_caractere(7'h61, 1'b0);
@@ -139,7 +141,7 @@ module exp6_modes_tb;
             $fatal(1, "O modo de atencao nao continuou medindo/transmitindo");
 
         envia_caractere(7'h58, 1'b0);
-        if (db_modo !== 1'b1)
+        if (dut.db_modo !== 1'b1)
             $fatal(1, "Caractere invalido encerrou o modo de atencao");
 
         envia_caractere(7'h76, 1'b0);
@@ -155,7 +157,7 @@ module exp6_modes_tb;
                    posicao_pausada, dut.U_FD.db_posicao, dut.U_UC.estado);
 
         envia_caractere(7'h56, 1'b0);
-        if (db_modo !== 1'b0)
+        if (dut.db_modo !== 1'b0)
             $fatal(1, "O caractere V maiusculo alterou o modo");
 
         $display("PASSOU: comandos seriais, modos e retomada da posicao");
