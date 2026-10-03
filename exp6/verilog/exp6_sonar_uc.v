@@ -28,8 +28,8 @@ module exp6_sonar_uc (
     localparam FINAL_CICLO      = 4'h6;
     localparam ESPERA_INTERVALO = 4'h7;
 
-    reg [3:0] estado, proximo_estado;
-    reg modo_atencao;
+    reg [3:0] estado = INICIAL, proximo_estado;
+    reg modo_atencao = 1'b0;
 
     // Decodificação dos comandos seriais recebidos
     wire comando_atencao = rx_pronto && rx_paridade_par && (rx_dados == 7'h61); // 'a'
