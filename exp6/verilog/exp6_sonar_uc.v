@@ -18,29 +18,24 @@ module exp6_sonar_uc (
     output reg  [3:0] db_estado
 );
 
-    localparam INICIAL                  = 4'h0;
-    localparam LOCAL_DISPARA_MEDIDA     = 4'h1;
-    localparam LOCAL_ESPERA_MEDIDA      = 4'h2;
-    localparam LOCAL_DISPARA_TX         = 4'h3;
-    localparam LOCAL_ESPERA_TX          = 4'h4;
-    localparam LOCAL_AVANCA_POSICAO     = 4'h5;
-    localparam LOCAL_FINAL_CICLO        = 4'h6;
-    localparam LOCAL_ESPERA_INTERVALO   = 4'h7;
-    localparam ATENCAO_DISPARA_MEDIDA   = 4'h8;
-    localparam ATENCAO_ESPERA_MEDIDA    = 4'h9;
-    localparam ATENCAO_DISPARA_TX       = 4'hA;
-    localparam ATENCAO_ESPERA_TX        = 4'hB;
-    localparam ATENCAO_FINAL_CICLO      = 4'hC;
-    localparam ATENCAO_ESPERA_INTERVALO = 4'hD;
+    // Definição dos Estados (Otimizados com fluxo compartilhado)
+    localparam INICIAL          = 4'h0;
+    localparam DISPARA_MEDIDA   = 4'h1;
+    localparam ESPERA_MEDIDA    = 4'h2;
+    localparam DISPARA_TX       = 4'h3;
+    localparam ESPERA_TX        = 4'h4;
+    localparam AVANCA_POSICAO   = 4'h5;
+    localparam FINAL_CICLO      = 4'h6;
+    localparam ESPERA_INTERVALO = 4'h7;
 
     reg [3:0] estado, proximo_estado;
     reg modo_atencao;
 
-    wire comando_atencao = rx_pronto && rx_paridade_par &&
-                           (rx_dados == 7'h61);
-    wire comando_voltar = rx_pronto && rx_paridade_par &&
-                          (rx_dados == 7'h76);
+    // Decodificação dos comandos seriais recebidos
+    wire comando_atencao = rx_pronto && rx_paridade_par && (rx_dados == 7'h61); // 'a'
+    wire comando_voltar  = rx_pronto && rx_paridade_par && (rx_dados == 7'h76); // 'v'
 
+    // Bloco Sequencial: Atualização de Estado e Modo
     always @(posedge clock or posedge reset) begin
         if (reset) begin
             estado <= INICIAL;
@@ -57,8 +52,49 @@ module exp6_sonar_uc (
         end
     end
 
+    // Bloco Combinacional 1: Lógica de Transição de Estados (Próximo Estado)
     always @(*) begin
-        proximo_estado  = estado;
+        if (!ligar) begin
+            proximo_estado = INICIAL;
+        end else begin
+            case (estado)
+                INICIAL:
+                    proximo_estado = DISPARA_MEDIDA;
+
+                DISPARA_MEDIDA:
+                    proximo_estado = ESPERA_MEDIDA;
+
+                ESPERA_MEDIDA:
+                    proximo_estado = fim_medida ? DISPARA_TX : ESPERA_MEDIDA;
+
+                DISPARA_TX:
+                    proximo_estado = ESPERA_TX;
+
+                ESPERA_TX:
+                    // BIFURCAÇÃO: Pula o avanço do motor se estiver no modo atenção
+                    if (fim_tx)
+                        proximo_estado = modo_atencao ? FINAL_CICLO : AVANCA_POSICAO;
+                    else
+                        proximo_estado = ESPERA_TX;
+
+                AVANCA_POSICAO:
+                    proximo_estado = FINAL_CICLO;
+
+                FINAL_CICLO:
+                    proximo_estado = ESPERA_INTERVALO;
+
+                ESPERA_INTERVALO:
+                    proximo_estado = fim_2seg ? DISPARA_MEDIDA : ESPERA_INTERVALO;
+
+                default:
+                    proximo_estado = INICIAL;
+            endcase
+        end
+    end
+
+    // Bloco Combinacional 2: Lógica de Saída (Sinais de Controle)
+    always @(*) begin
+        // Valores default para evitar latches
         medir           = 1'b0;
         iniciar_tx      = 1'b0;
         avancar_posicao = 1'b0;
@@ -68,110 +104,36 @@ module exp6_sonar_uc (
         db_modo         = modo_atencao;
         db_estado       = estado;
 
-        if (!ligar) begin
-            proximo_estado = INICIAL;
-        end else begin
-            case (estado)
-                INICIAL:
-                    proximo_estado = LOCAL_DISPARA_MEDIDA;
+        case (estado)
+            DISPARA_MEDIDA: begin
+                medir = 1'b1;
+            end
+            
+            // ESPERA_MEDIDA: Mantém os defaults (apenas aguarda)
 
-                LOCAL_DISPARA_MEDIDA: begin
-                    medir = 1'b1;
-                    proximo_estado = LOCAL_ESPERA_MEDIDA;
-                end
+            DISPARA_TX: begin
+                iniciar_tx = 1'b1;
+            end
+            
+            // ESPERA_TX: Mantém os defaults (apenas aguarda)
 
-                LOCAL_ESPERA_MEDIDA:
-                    if (fim_medida)
-                        proximo_estado = LOCAL_DISPARA_TX;
+            AVANCA_POSICAO: begin
+                avancar_posicao = 1'b1;
+            end
 
-                LOCAL_DISPARA_TX: begin
-                    iniciar_tx = 1'b1;
-                    proximo_estado = LOCAL_ESPERA_TX;
-                end
+            FINAL_CICLO: begin
+                zera_tempo  = 1'b1;
+                fim_posicao = 1'b1;
+            end
 
-                LOCAL_ESPERA_TX:
-                    if (fim_tx)
-                        proximo_estado = modo_atencao ?
-                                         ATENCAO_FINAL_CICLO :
-                                         LOCAL_AVANCA_POSICAO;
+            ESPERA_INTERVALO: begin
+                conta_tempo = 1'b1;
+            end
 
-                LOCAL_AVANCA_POSICAO: begin
-                    if (modo_atencao || comando_atencao) begin
-                        proximo_estado = ATENCAO_FINAL_CICLO;
-                    end else begin
-                        avancar_posicao = 1'b1;
-                        proximo_estado = LOCAL_FINAL_CICLO;
-                    end
-                end
-
-                LOCAL_FINAL_CICLO: begin
-                    zera_tempo = 1'b1;
-                    fim_posicao = 1'b1;
-                    proximo_estado = modo_atencao ?
-                                     ATENCAO_ESPERA_INTERVALO :
-                                     LOCAL_ESPERA_INTERVALO;
-                end
-
-                LOCAL_ESPERA_INTERVALO: begin
-                    conta_tempo = 1'b1;
-                    if (fim_2seg)
-                        proximo_estado = modo_atencao ?
-                                         ATENCAO_DISPARA_MEDIDA :
-                                         LOCAL_DISPARA_MEDIDA;
-                end
-
-                ATENCAO_DISPARA_MEDIDA: begin
-                    if (modo_atencao) begin
-                        medir = 1'b1;
-                        proximo_estado = ATENCAO_ESPERA_MEDIDA;
-                    end else begin
-                        proximo_estado = LOCAL_DISPARA_MEDIDA;
-                    end
-                end
-
-                ATENCAO_ESPERA_MEDIDA:
-                    if (!modo_atencao)
-                        proximo_estado = LOCAL_ESPERA_MEDIDA;
-                    else if (fim_medida)
-                        proximo_estado = ATENCAO_DISPARA_TX;
-
-                ATENCAO_DISPARA_TX: begin
-                    if (modo_atencao) begin
-                        iniciar_tx = 1'b1;
-                        proximo_estado = ATENCAO_ESPERA_TX;
-                    end else begin
-                        proximo_estado = LOCAL_DISPARA_TX;
-                    end
-                end
-
-                ATENCAO_ESPERA_TX:
-                    if (!modo_atencao)
-                        proximo_estado = LOCAL_ESPERA_TX;
-                    else if (fim_tx)
-                        proximo_estado = ATENCAO_FINAL_CICLO;
-
-                ATENCAO_FINAL_CICLO: begin
-                    zera_tempo = 1'b1;
-                    fim_posicao = 1'b1;
-                    proximo_estado = modo_atencao ?
-                                     ATENCAO_ESPERA_INTERVALO :
-                                     LOCAL_DISPARA_MEDIDA;
-                end
-
-                ATENCAO_ESPERA_INTERVALO: begin
-                    if (!modo_atencao) begin
-                        proximo_estado = LOCAL_DISPARA_MEDIDA;
-                    end else begin
-                        conta_tempo = 1'b1;
-                        if (fim_2seg)
-                            proximo_estado = ATENCAO_DISPARA_MEDIDA;
-                    end
-                end
-
-                default:
-                    proximo_estado = INICIAL;
-            endcase
-        end
+            default: begin
+                // Mantém os defaults inicializados no topo do bloco
+            end
+        endcase
     end
 
 endmodule
