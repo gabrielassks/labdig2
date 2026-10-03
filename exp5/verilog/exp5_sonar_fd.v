@@ -1,13 +1,13 @@
 module exp5_sonar_fd #(
-    parameter integer PERIODO_2S = 100000000,
-    parameter integer TIMEOUT_ECHO_CICLOS = 1900000
+    parameter integer PERIODO_2S = 100000000
 ) (
     input  wire       clock,
     input  wire       reset,
     input  wire       medir,
     input  wire       iniciar_tx,
     input  wire       avancar_posicao,
-    input  wire       habilitar_tempo,
+    input  wire       zera_tempo,
+    input  wire       conta_tempo,
     input  wire       echo,
     output wire       trigger,
     output wire       pwm,
@@ -48,7 +48,7 @@ module exp5_sonar_fd #(
     );
 
     interface_hcsr04 #(
-        .TIMEOUT_ECHO_CICLOS(TIMEOUT_ECHO_CICLOS)
+        .TIMEOUT_ECHO_CICLOS(PERIODO_2S / 2)
     ) U_SENSOR (
         .clock    (clock),
         .reset    (reset),
@@ -71,13 +71,17 @@ module exp5_sonar_fd #(
         .db_estado    ()
     );
 
-    temporizador_sonar #(
-        .DURACAO(PERIODO_2S)
-    ) U_TEMPORIZADOR (
+    contador_m #(
+        .M(PERIODO_2S),
+        .N(27)
+    ) U_CONTADOR_INTERVALO (
         .clock   (clock),
-        .reset   (reset),
-        .habilita(habilitar_tempo),
-        .fim_2seg(fim_2seg)
+        .zera_as (reset),
+        .zera_s  (zera_tempo),
+        .conta   (conta_tempo),
+        .Q       (),
+        .fim     (fim_2seg),
+        .meio    ()
     );
 
     assign db_posicao = posicao;

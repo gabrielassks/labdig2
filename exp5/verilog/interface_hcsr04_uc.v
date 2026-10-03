@@ -7,25 +7,25 @@
  * --------------------------------------------------------------------------
  */
 
-module interface_hcsr04_uc #(
-    parameter integer TIMEOUT_ECHO_CICLOS = 1900000
-) (
+module interface_hcsr04_uc (
     input  wire       clock,
     input  wire       reset,
     input  wire       medir,
     input  wire       echo,
     input  wire       fim_medida,
+    input  wire       fim_trigger,
+    input  wire       fim_timeout,
     output reg        zera,
     output reg        gera,
     output reg        registra,
+    output reg        medida_invalida,
+    output reg        zera_timeout,
+    output reg        conta_timeout,
     output reg        pronto,
-    output reg        sem_echo,
     output reg  [3:0] db_estado
 );
 
     reg [2:0] Eatual, Eprox;
-    reg [31:0] contador_timeout;
-    wire timeout_echo = (contador_timeout >= TIMEOUT_ECHO_CICLOS - 1);
 
     localparam INICIAL       = 3'b000;
     localparam PREPARACAO    = 3'b001;
@@ -34,30 +34,13 @@ module interface_hcsr04_uc #(
     localparam MEDIDA        = 3'b100;
     localparam ARMAZENAMENTO = 3'b101;
     localparam FINAL_MEDIDA  = 3'b110;
+    localparam TIMEOUT       = 3'b111;
 
     always @(posedge clock or posedge reset) begin
         if (reset)
             Eatual <= INICIAL;
         else
             Eatual <= Eprox;
-    end
-
-    always @(posedge clock or posedge reset) begin
-        if (reset)
-            contador_timeout <= 32'd0;
-        else if (Eatual != ESPERA_ECHO)
-            contador_timeout <= 32'd0;
-        else if (contador_timeout < TIMEOUT_ECHO_CICLOS)
-            contador_timeout <= contador_timeout + 1'b1;
-    end
-
-    always @(posedge clock or posedge reset) begin
-        if (reset)
-            sem_echo <= 1'b0;
-        else if (Eatual == ESPERA_ECHO && timeout_echo && !echo)
-            sem_echo <= 1'b1;
-        else if (Eatual == ARMAZENAMENTO)
-            sem_echo <= 1'b0;
     end
 
     always @(*) begin
@@ -69,25 +52,33 @@ module interface_hcsr04_uc #(
                 Eprox = ENVIA_TRIGGER;
 
             ENVIA_TRIGGER:
-                Eprox = ESPERA_ECHO;
+                Eprox = fim_trigger ? ESPERA_ECHO : ENVIA_TRIGGER;
 
             ESPERA_ECHO: begin
-                if (echo)
+                if (fim_timeout)
+                    Eprox = TIMEOUT;
+                else if (echo)
                     Eprox = MEDIDA;
-                else if (timeout_echo)
-                    Eprox = ARMAZENAMENTO;
                 else
                     Eprox = ESPERA_ECHO;
             end
 
-            MEDIDA:
-                Eprox = fim_medida ? ARMAZENAMENTO : MEDIDA;
+            MEDIDA: begin
+                if (fim_timeout)
+                    Eprox = TIMEOUT;
+                else if (fim_medida)
+                    Eprox = ARMAZENAMENTO;
+                else
+                    Eprox = MEDIDA;
+            end
 
             ARMAZENAMENTO:
                 Eprox = FINAL_MEDIDA;
 
+            TIMEOUT:
+                Eprox = FINAL_MEDIDA;
+
             // PRONTO permanece ativo ate o inicio de uma nova medida.
-            // Assim a placa indica de forma visivel que ha uma medida valida.
             FINAL_MEDIDA:
                 Eprox = medir ? PREPARACAO : FINAL_MEDIDA;
 
@@ -99,7 +90,10 @@ module interface_hcsr04_uc #(
     always @(*) begin
         zera     = (Eatual == PREPARACAO);
         gera     = (Eatual == ENVIA_TRIGGER);
-        registra = (Eatual == ARMAZENAMENTO);
+        registra = (Eatual == ARMAZENAMENTO || Eatual == TIMEOUT);
+        medida_invalida = (Eatual == TIMEOUT);
+        zera_timeout = (Eatual == PREPARACAO);
+        conta_timeout = (Eatual == ESPERA_ECHO || Eatual == MEDIDA);
         pronto   = (Eatual == FINAL_MEDIDA);
 
         case (Eatual)
@@ -110,6 +104,7 @@ module interface_hcsr04_uc #(
             MEDIDA:        db_estado = 4'h4;
             ARMAZENAMENTO: db_estado = 4'h5;
             FINAL_MEDIDA:  db_estado = 4'h6;
+            TIMEOUT:       db_estado = 4'hE;
             default:       db_estado = 4'hF;
         endcase
     end

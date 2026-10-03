@@ -8,7 +8,8 @@ module exp5_sonar_uc (
     output reg        medir,
     output reg        iniciar_tx,
     output reg        avancar_posicao,
-    output reg        habilitar_tempo,
+    output reg        zera_tempo,
+    output reg        conta_tempo,
     output reg        fim_posicao,
     output reg  [3:0] db_estado
 );
@@ -36,7 +37,8 @@ module exp5_sonar_uc (
         medir           = 1'b0;
         iniciar_tx      = 1'b0;
         avancar_posicao = 1'b0;
-        habilitar_tempo = 1'b0;
+        zera_tempo      = 1'b0;
+        conta_tempo     = 1'b0;
         fim_posicao     = 1'b0;
         db_estado       = estado;
 
@@ -71,12 +73,13 @@ module exp5_sonar_uc (
                 end
 
                 FINAL_POSICAO: begin
+                    zera_tempo = 1'b1;
                     fim_posicao = 1'b1;
                     proximo_estado = ESPERA_INTERVALO;
                 end
 
                 ESPERA_INTERVALO: begin
-                    habilitar_tempo = 1'b1;
+                    conta_tempo = 1'b1;
                     if (fim_2seg)
                         proximo_estado = DISPARA_MEDIDA;
                 end

@@ -2,10 +2,9 @@
 
 module exp5_sonar_tb;
 
-    parameter integer PERIODO_TESTE = 10000;
+    parameter integer PERIODO_TESTE = 100000;
     localparam CLOCK_PERIOD = 20;
     localparam BIT_TIME = 8680;
-    localparam integer TIMEOUT_ECHO_TESTE = 25000;
 
     reg clock = 1'b0;
     reg reset = 1'b1;
@@ -42,8 +41,7 @@ module exp5_sonar_tb;
     always #(CLOCK_PERIOD/2) clock = ~clock;
 
     exp5_sonar #(
-        .PERIODO_2S(PERIODO_TESTE),
-        .TIMEOUT_ECHO_CICLOS(TIMEOUT_ECHO_TESTE)
+        .PERIODO_2S(PERIODO_TESTE)
     ) dut (
         .clock       (clock),
         .reset       (reset),
@@ -88,13 +86,13 @@ module exp5_sonar_tb;
             quantidade_bordas_seriais = quantidade_bordas_seriais + 1;
 
     always @(posedge clock) begin
-        if (!dut.U_FD.habilitar_tempo)
+        if (!dut.U_FD.conta_tempo)
             ciclos_temporizador <= 0;
         else begin
             ciclos_temporizador <= ciclos_temporizador + 1;
-            if (dut.U_FD.fim_2seg && ciclos_temporizador != PERIODO_TESTE)
+            if (dut.U_FD.fim_2seg && ciclos_temporizador != PERIODO_TESTE - 1)
                 $fatal(1, "Temporizador terminou apos %0d ciclos; esperado %0d",
-                       ciclos_temporizador, PERIODO_TESTE);
+                       ciclos_temporizador, PERIODO_TESTE - 1);
         end
     end
 
@@ -154,7 +152,7 @@ module exp5_sonar_tb;
 
         fork
             begin
-                for (stim_frame_index = 0; stim_frame_index < 10;
+                for (stim_frame_index = 0; stim_frame_index < 11;
                      stim_frame_index = stim_frame_index + 1) begin
                     @(posedge trigger);
                     instante_trigger = $time;
@@ -171,8 +169,12 @@ module exp5_sonar_tb;
                         echo = 1'b1;
                         #294_000;
                         echo = 1'b0;
+                    end else if (stim_frame_index == 10) begin
+                        #400_000;
+                        echo = 1'b1;
                     end
                     wait (fim_posicao);
+                    echo = 1'b0;
                     instante_fim_posicao = $time;
                     #1;
                     if (quantidade_fim_posicao != stim_frame_index + 1)
@@ -185,8 +187,8 @@ module exp5_sonar_tb;
 
                 @(posedge trigger);
                 instante_trigger = $time;
-                if (dut.U_FD.db_posicao !== 3'd2)
-                    $fatal(1, "Varredura nao avancou apos timeout; esperado posicao 2, recebido %0d",
+                if (dut.U_FD.db_posicao !== 3'd3)
+                    $fatal(1, "Varredura nao avancou apos timeout; esperado posicao 3, recebido %0d",
                            dut.U_FD.db_posicao);
                 if (instante_trigger - instante_fim_posicao <
                     (PERIODO_TESTE - 1) * CLOCK_PERIOD)
@@ -204,7 +206,7 @@ module exp5_sonar_tb;
                 if (trigger !== 1'b0 || saida_serial !== 1'b1 || fim_posicao !== 1'b0)
                     $fatal(1, "Saidas nao foram interrompidas ao desligar");
                 #500_000;
-                if (quantidade_fim_posicao != 10 ||
+                if (quantidade_fim_posicao != 11 ||
                     quantidade_bordas_seriais != bordas_antes_desligar)
                     $fatal(1, "Houve atividade depois de desligar");
 
@@ -213,7 +215,7 @@ module exp5_sonar_tb;
             end
 
             begin
-                for (receive_frame_index = 0; receive_frame_index < 10;
+                for (receive_frame_index = 0; receive_frame_index < 11;
                      receive_frame_index = receive_frame_index + 1) begin
                     for (char_index = 0; char_index < 8; char_index = char_index + 1) begin
                         case (char_index)
@@ -221,9 +223,9 @@ module exp5_sonar_tb;
                             1: verifica_caractere(angulos_esperados[receive_frame_index % 8][15:8]);
                             2: verifica_caractere(angulos_esperados[receive_frame_index % 8][7:0]);
                             3: verifica_caractere(7'h2c);
-                            4: verifica_caractere(7'h30);
-                            5: verifica_caractere(7'h30);
-                            6: verifica_caractere(receive_frame_index == 9 ? 7'h30 : 7'h35);
+                            4: verifica_caractere(receive_frame_index >= 9 ? 7'h39 : 7'h30);
+                            5: verifica_caractere(receive_frame_index >= 9 ? 7'h39 : 7'h30);
+                            6: verifica_caractere(receive_frame_index >= 9 ? 7'h39 : 7'h35);
                             7: verifica_caractere(7'h23);
                         endcase
                     end
@@ -233,7 +235,7 @@ module exp5_sonar_tb;
     end
 
     initial begin
-        #30_000_000;
+        #60_000_000;
         $fatal(1, "Timeout no testbench do sistema sonar");
     end
 

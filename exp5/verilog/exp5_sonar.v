@@ -1,6 +1,5 @@
 module exp5_sonar #(
-    parameter integer PERIODO_2S = 100000000,
-    parameter integer TIMEOUT_ECHO_CICLOS = 1900000
+    parameter integer PERIODO_2S = 100000000
 ) (
     input  wire clock,
     input  wire reset,
@@ -21,7 +20,8 @@ module exp5_sonar #(
     wire medir;
     wire iniciar_tx;
     wire avancar_posicao;
-    wire habilitar_tempo;
+    wire zera_tempo;
+    wire conta_tempo;
     wire fim_medida;
     wire fim_tx;
     wire fim_2seg;
@@ -65,21 +65,22 @@ module exp5_sonar #(
         .medir          (medir),
         .iniciar_tx     (iniciar_tx),
         .avancar_posicao(avancar_posicao),
-        .habilitar_tempo(habilitar_tempo),
+        .zera_tempo     (zera_tempo),
+        .conta_tempo    (conta_tempo),
         .fim_posicao    (fim_posicao),
         .db_estado      (db_estado)
     );
 
     exp5_sonar_fd #(
-        .PERIODO_2S(PERIODO_2S),
-        .TIMEOUT_ECHO_CICLOS(TIMEOUT_ECHO_CICLOS)
+        .PERIODO_2S(PERIODO_2S)
     ) U_FD (
         .clock          (clock),
         .reset          (reset_sistema),
         .medir          (medir),
         .iniciar_tx     (iniciar_tx),
         .avancar_posicao(avancar_posicao),
-        .habilitar_tempo(habilitar_tempo),
+        .zera_tempo     (zera_tempo),
+        .conta_tempo    (conta_tempo),
         .echo           (echo),
         .trigger        (trigger),
         .pwm            (pwm),

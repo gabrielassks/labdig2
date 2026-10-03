@@ -24,7 +24,6 @@ set_global_assignment -name VERILOG_FILE verilog/tx_serial_uc.v
 set_global_assignment -name VERILOG_FILE verilog/tx_serial_7E1_fd.v
 set_global_assignment -name VERILOG_FILE verilog/tx_serial_7E1_core.v
 set_global_assignment -name VERILOG_FILE verilog/transmite_dados_sonar.v
-set_global_assignment -name VERILOG_FILE verilog/temporizador_sonar.v
 set_global_assignment -name VERILOG_FILE verilog/rom_angulos_8x24.v
 set_global_assignment -name VERILOG_FILE verilog/registrador_n.v
 set_global_assignment -name VERILOG_FILE verilog/interface_hcsr04_uc.v
