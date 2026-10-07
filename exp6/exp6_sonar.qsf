@@ -33,9 +33,9 @@ set_global_assignment -name VERILOG_FILE verilog/transmite_dados_sonar.v
 set_global_assignment -name VERILOG_FILE verilog/tx_serial_7E1_core.v
 set_global_assignment -name VERILOG_FILE verilog/tx_serial_7E1_fd.v
 set_global_assignment -name VERILOG_FILE verilog/tx_serial_uc.v
-set_global_assignment -name VERILOG_FILE verilog/arquivos_professor/rx_serial_7E1.v
-set_global_assignment -name VERILOG_FILE verilog/arquivos_professor/rx_serial_7E1_fd.v
-set_global_assignment -name VERILOG_FILE verilog/arquivos_professor/rx_serial_uc.v
+set_global_assignment -name VERILOG_FILE verilog/rx_serial_7E1.v
+set_global_assignment -name VERILOG_FILE verilog/rx_serial_7E1_fd.v
+set_global_assignment -name VERILOG_FILE verilog/rx_serial_uc.v
 
 set_location_assignment PIN_M9 -to clock
 set_location_assignment PIN_U13 -to reset
