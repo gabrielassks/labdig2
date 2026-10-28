@@ -1,257 +1,166 @@
+// PCS3645 - P1 Q2 - Atividade 2: Verificacao logica no ModelSim
+// Cenario Q2: reset; 8 ciclos (20 a 160 graus) no modo 0;
+//             comando serial 'a'; 1 ciclo no modo 1; desligamento.
+// Este arquivo substitui exp6_sonar_tb.v (modulo preservado).
 `timescale 1ns/1ns
 
 module exp6_sonar_tb;
+    localparam integer CLOCK_PERIOD = 20;    // 50 MHz
+    localparam integer BIT_TIME = 8680;      // UART 115200 7E1
+    localparam integer PERIODO_TESTE = 100000; // intervalo reduzido so na simulacao
+    localparam integer ECO_NS = 294000;      // ~5 cm
 
-    parameter integer PERIODO_TESTE = 100000;
-    localparam CLOCK_PERIOD = 20;
-    localparam BIT_TIME = 8680;
-
-    reg clock = 1'b0;
-    reg reset = 1'b1;
-    reg ligar = 1'b0;
+    reg clock = 0;
+    reg reset = 0;
+    reg ligar = 0;
+    reg [1:0] sel_mux = 2'b00;
     reg entrada_serial = 1'b1;
     reg echo = 1'b0;
-    wire trigger;
-    wire pwm;
-    wire saida_serial;
-    wire fim_posicao;
+
+    wire trigger, pwm, saida_serial, fim_posicao;
     wire [9:0] LEDR;
-    wire [6:0] HEX5;
-    wire [6:0] HEX4;
-    wire [6:0] HEX3;
-    wire [6:0] HEX2;
-    wire [6:0] HEX1;
-    wire [6:0] HEX0;
+    wire [6:0] HEX5, HEX4, HEX3, HEX2, HEX1, HEX0;
 
-    reg [23:0] angulos_esperados [0:7];
-    integer quantidade_fim_posicao = 0;
-    integer quantidade_bordas_seriais = 0;
-    integer ciclos_temporizador = 0;
-    integer bordas_antes_desligar;
-    integer stim_frame_index;
-    integer receive_frame_index;
-    integer char_index;
-    reg [6:0] recebido;
-    time instante_fim_posicao;
-    time instante_trigger;
-
-    wire [6:0] HEX5_esperado;
-    wire [6:0] HEX4_esperado;
-    wire [6:0] HEX3_esperado;
-    wire [6:0] HEX2_esperado;
-    wire [6:0] HEX1_esperado;
-    wire [6:0] HEX0_esperado;
+    // Marcadores exclusivos do testbench, para facilitar a apresentacao.
+    // 0=reset, 1=localizacao, 2=envio 'a', 3=atencao, 4=desligado, 5=fim.
+    integer etapa = 0;
+    integer ciclo = 0;       // quantidade de ciclos completos (1 a 9)
+    integer posicao_inicio = 0; // posicao no inicio da medida (0..7)
+    integer posicao_apos_8 = -1;
+    integer erros = 0;
+    reg comando_a_recebido = 0;
 
     always #(CLOCK_PERIOD/2) clock = ~clock;
 
     exp6_sonar #(
         .PERIODO_2S(PERIODO_TESTE),
-        .TIMEOUT_ECHO_CICLOS(PERIODO_TESTE / 2)
+        .TIMEOUT_ECHO_CICLOS(PERIODO_TESTE/2)
     ) dut (
-        .clock       (clock),
-        .reset       (reset),
-        .ligar       (ligar),
-        .sel_mux     (2'b00),
-        .entrada_serial(entrada_serial),
-        .echo        (echo),
-        .trigger     (trigger),
-        .pwm         (pwm),
-        .saida_serial(saida_serial),
-        .fim_posicao (fim_posicao),
-        .LEDR        (LEDR),
-        .HEX5        (HEX5),
-        .HEX4        (HEX4),
-        .HEX3        (HEX3),
-        .HEX2        (HEX2),
-        .HEX1        (HEX1),
-        .HEX0        (HEX0)
+        .clock(clock), .reset(reset), .ligar(ligar), .sel_mux(sel_mux),
+        .entrada_serial(entrada_serial), .echo(echo),
+        .trigger(trigger), .pwm(pwm), .saida_serial(saida_serial),
+        .fim_posicao(fim_posicao), .LEDR(LEDR),
+        .HEX5(HEX5), .HEX4(HEX4), .HEX3(HEX3),
+        .HEX2(HEX2), .HEX1(HEX1), .HEX0(HEX0)
     );
 
-    hexa7seg H5_ESPERADO (.hexa({1'b0, dut.db_posicao}),
-                          .display(HEX5_esperado));
-    hexa7seg H4_ESPERADO (.hexa(dut.db_estado_sensor),
-                          .display(HEX4_esperado));
-    hexa7seg H3_ESPERADO (.hexa({pwm, echo, trigger, dut.db_modo}),
-                          .display(HEX3_esperado));
-    hexa7seg H2_ESPERADO (.hexa(dut.db_distancia[11:8]),
-                          .display(HEX2_esperado));
-    hexa7seg H1_ESPERADO (.hexa(dut.db_distancia[7:4]),
-                          .display(HEX1_esperado));
-    hexa7seg H0_ESPERADO (.hexa(dut.db_distancia[3:0]),
-                          .display(HEX0_esperado));
+    task executar_um_ciclo;
+        input integer numero;
+        input integer posicao_esperada;
+        input integer modo_esperado;
+        begin
+            // Momento em que o sensor comeca sua medida.
+            @(posedge trigger);
+            posicao_inicio = dut.db_posicao;
+            if (posicao_inicio !== posicao_esperada) begin
+                $display("ERRO: ciclo %0d posicao inicial %0d, esperado %0d",
+                         numero, posicao_inicio, posicao_esperada);
+                erros = erros + 1;
+            end
+            if (dut.db_modo !== modo_esperado) begin
+                $display("ERRO: ciclo %0d db_modo=%b, esperado %0d",
+                         numero, dut.db_modo, modo_esperado);
+                erros = erros + 1;
+            end
 
-    always @(negedge clock) begin
-        if (dut.db_modo !== 1'b0)
-            $fatal(1, "Modo mudou sem comando serial");
+            // Gera eco normal igual ao testbench do grupo.
+            #(400000);
+            echo = 1'b1;
+            #(ECO_NS);
+            echo = 1'b0;
 
-        if (HEX5 !== HEX5_esperado ||
-            HEX4 !== HEX4_esperado ||
-            HEX3 !== HEX3_esperado ||
-            HEX2 !== HEX2_esperado ||
-            HEX1 !== HEX1_esperado ||
-            HEX0 !== HEX0_esperado)
-            $fatal(1, "Displays nao correspondem aos estados/distancia internos");
-    end
-
-    always @(posedge fim_posicao)
-        quantidade_fim_posicao = quantidade_fim_posicao + 1;
-
-    always @(negedge saida_serial)
-        if (ligar)
-            quantidade_bordas_seriais = quantidade_bordas_seriais + 1;
-
-    always @(posedge clock) begin
-        if (!dut.U_FD.conta_tempo)
-            ciclos_temporizador <= 0;
-        else begin
-            ciclos_temporizador <= ciclos_temporizador + 1;
-            if (dut.U_FD.fim_2seg && ciclos_temporizador != PERIODO_TESTE - 1)
-                $fatal(1, "Temporizador terminou apos %0d ciclos; esperado %0d",
-                       ciclos_temporizador, PERIODO_TESTE - 1);
+            // fim_posicao marca o fim da transmissao e do ciclo.
+            @(posedge fim_posicao);
+            ciclo = numero;
+            #1; // permite atualizar os registradores depois da borda de clock
+            $display("Ciclo %0d: modo=%b, posicao inicio=%0d, posicao depois=%0d, t=%0t ns",
+                     numero, dut.db_modo, posicao_inicio, dut.db_posicao, $time);
+            if (modo_esperado == 1 && dut.db_posicao !== posicao_inicio) begin
+                $display("ERRO: servo avancou no modo de atencao!");
+                erros = erros + 1;
+            end
         end
-    end
+    endtask
 
-    task automatic recebe_caractere(output reg [6:0] caractere);
+    task enviar_a_7e1;
         reg paridade;
-        reg stop_bit;
-        integer bit_index;
+        integer b;
+        reg [6:0] ascii_a;
         begin
-            @(negedge saida_serial);
-            #(BIT_TIME/2);
-            if (saida_serial !== 1'b0)
-                $fatal(1, "Start bit invalido no registro %0d caractere %0d",
-                      receive_frame_index, char_index);
-
-            for (bit_index = 0; bit_index < 7; bit_index = bit_index + 1) begin
+            ascii_a = 7'h61; // 'a' minusculo
+            paridade = ^ascii_a; // paridade PAR
+            @(negedge clock);
+            entrada_serial = 0; #(BIT_TIME); // start
+            for (b=0; b<7; b=b+1) begin
+                entrada_serial = ascii_a[b];
                 #(BIT_TIME);
-                caractere[bit_index] = saida_serial;
             end
-
-            #(BIT_TIME);
-            paridade = saida_serial;
-            #(BIT_TIME);
-            stop_bit = saida_serial;
-
-            if ((^caractere) !== paridade)
-                $fatal(1, "Paridade invalida no registro %0d caractere %0d",
-                      receive_frame_index, char_index);
-            if (stop_bit !== 1'b1)
-                $fatal(1, "Stop bit invalido no registro %0d caractere %0d",
-                      receive_frame_index, char_index);
-        end
-    endtask
-
-    task automatic verifica_caractere(input reg [6:0] esperado);
-        begin
-            recebe_caractere(recebido);
-            if (recebido !== esperado)
-                $fatal(1, "Registro %0d caractere %0d: esperado %h, recebido %h",
-                      receive_frame_index, char_index, esperado, recebido);
+            entrada_serial = paridade; #(BIT_TIME);
+            entrada_serial = 1; #(BIT_TIME); // stop
         end
     endtask
 
     initial begin
-        angulos_esperados[0] = 24'h303230;
-        angulos_esperados[1] = 24'h303430;
-        angulos_esperados[2] = 24'h303630;
-        angulos_esperados[3] = 24'h303830;
-        angulos_esperados[4] = 24'h313030;
-        angulos_esperados[5] = 24'h313230;
-        angulos_esperados[6] = 24'h313430;
-        angulos_esperados[7] = 24'h313630;
-
-        #40;
-        reset = 1'b0;
-        #100_000;
-        ligar = 1'b1;
-
-        fork
-            begin
-                for (stim_frame_index = 0; stim_frame_index < 11;
-                     stim_frame_index = stim_frame_index + 1) begin
-                    @(posedge trigger);
-                    instante_trigger = $time;
-                    if (dut.U_FD.db_posicao !== stim_frame_index % 8)
-                        $fatal(1, "Posicao %0d: esperado %0d",
-                               stim_frame_index, stim_frame_index % 8);
-                    if (stim_frame_index > 0 &&
-                        instante_trigger - instante_fim_posicao <
-                        (PERIODO_TESTE - 1) * CLOCK_PERIOD)
-                        $fatal(1, "Temporizador menor que %0d ciclos", PERIODO_TESTE);
-
-                    if (stim_frame_index < 9) begin
-                        #400_000;
-                        echo = 1'b1;
-                        #294_000;
-                        echo = 1'b0;
-                    end else if (stim_frame_index == 10) begin
-                        #400_000;
-                        echo = 1'b1;
-                    end
-                    wait (fim_posicao);
-                    echo = 1'b0;
-                    instante_fim_posicao = $time;
-                    #1;
-                    if (quantidade_fim_posicao != stim_frame_index + 1)
-                        $fatal(1, "Pulso fim_posicao ausente/duplicado no registro %0d",
-                               stim_frame_index);
-
-                    if (PERIODO_TESTE >= 10000)
-                        #100_000;
-                end
-
-                @(posedge trigger);
-                instante_trigger = $time;
-                if (dut.U_FD.db_posicao !== 3'd3)
-                    $fatal(1, "Varredura nao avancou apos timeout; esperado posicao 3, recebido %0d",
-                           dut.U_FD.db_posicao);
-                if (instante_trigger - instante_fim_posicao <
-                    (PERIODO_TESTE - 1) * CLOCK_PERIOD)
-                    $fatal(1, "Nova medida apos timeout iniciou antes do intervalo configurado");
-
-                #400_000;
-                echo = 1'b1;
-                #294_000;
-                echo = 1'b0;
-                @(negedge saida_serial);
-                #(BIT_TIME * 3);
-                bordas_antes_desligar = quantidade_bordas_seriais;
-                ligar = 1'b0;
-                #1;
-                if (trigger !== 1'b0 || saida_serial !== 1'b1 || fim_posicao !== 1'b0)
-                    $fatal(1, "Saidas nao foram interrompidas ao desligar");
-                #500_000;
-                if (quantidade_fim_posicao != 11 ||
-                    quantidade_bordas_seriais != bordas_antes_desligar)
-                    $fatal(1, "Houve atividade depois de desligar");
-
-                $display("Sistema sonar aprovado com PERIODO_2S=%0d ciclos", PERIODO_TESTE);
-                $finish;
-            end
-
-            begin
-                for (receive_frame_index = 0; receive_frame_index < 11;
-                     receive_frame_index = receive_frame_index + 1) begin
-                    for (char_index = 0; char_index < 8; char_index = char_index + 1) begin
-                        case (char_index)
-                            0: verifica_caractere(angulos_esperados[receive_frame_index % 8][23:16]);
-                            1: verifica_caractere(angulos_esperados[receive_frame_index % 8][15:8]);
-                            2: verifica_caractere(angulos_esperados[receive_frame_index % 8][7:0]);
-                            3: verifica_caractere(7'h2c);
-                            4: verifica_caractere(receive_frame_index >= 9 ? 7'h39 : 7'h30);
-                            5: verifica_caractere(receive_frame_index >= 9 ? 7'h39 : 7'h30);
-                            6: verifica_caractere(receive_frame_index >= 9 ? 7'h39 : 7'h35);
-                            7: verifica_caractere(7'h23);
-                        endcase
-                    end
-                end
-            end
-        join
+        // Protecao contra deadlock do testbench em caso de falha no DUT.
+        #100000000;
+        $display("TIMEOUT: simulacao nao concluiu em 100 ms");
+        $finish;
     end
 
     initial begin
-        #60_000_000;
-        $fatal(1, "Timeout no testbench do sistema sonar");
-    end
+        $display("==== P1 Q2 - INICIO ====");
+        etapa = 0;
+        reset = 1; ligar = 0;
+        #1000;
+        reset = 0;
+        #1000;
+        ligar = 1;
+        etapa = 1;
 
+        // 8 ciclos no modo de localizacao: posicoes 0..7 = 20..160 graus.
+        executar_um_ciclo(1,0,0);
+        executar_um_ciclo(2,1,0);
+        executar_um_ciclo(3,2,0);
+        executar_um_ciclo(4,3,0);
+        executar_um_ciclo(5,4,0);
+        executar_um_ciclo(6,5,0);
+        executar_um_ciclo(7,6,0);
+        executar_um_ciclo(8,7,0);
+        posicao_apos_8 = dut.db_posicao;
+
+        // Envia 'a' durante ESPERA_INTERVALO, antes do proximo disparo.
+        etapa = 2;
+        $display("Enviando 'a' em 7E1: t=%0t ns", $time);
+        enviar_a_7e1();
+        #100;
+        comando_a_recebido = (dut.db_modo === 1'b1);
+        if (!comando_a_recebido) begin
+            $display("ERRO: apos comando 'a', db_modo nao ficou 1");
+            erros = erros + 1;
+        end
+        $display("Recepcao de 'a': rx_dados=%h, modo=%b, t=%0t ns",
+                 dut.U_FD.rx_dados, dut.db_modo, $time);
+
+        // Apenas 1 ciclo no modo de atencao: deve manter a posicao.
+        etapa = 3;
+        executar_um_ciclo(9,posicao_apos_8,1);
+
+        // Desliga imediatamente apos o ciclo de atencao.
+        etapa = 4;
+        ligar = 0;
+        # (CLOCK_PERIOD*5);
+        if (dut.db_modo !== 0 || dut.U_UC.estado !== 0) begin
+            $display("ERRO: apos desligar, UC nao voltou ao repouso");
+            erros = erros + 1;
+        end
+        $display("Desligamento: ligar=%b, estado=%0d, modo=%b, t=%0t ns",
+                 ligar, dut.U_UC.estado, dut.db_modo, $time);
+        etapa = 5;
+        if (erros == 0)
+            $display("==== Q2 CONCLUIDO: verificacoes automaticas OK ====");
+        else
+            $display("==== Q2 CONCLUIDO: %0d ERRO(S) ====" , erros);
+        #1000;
+        $finish;
+    end
 endmodule
