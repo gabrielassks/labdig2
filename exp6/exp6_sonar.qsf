@@ -33,9 +33,9 @@ set_global_assignment -name VERILOG_FILE verilog/transmite_dados_sonar.v
 set_global_assignment -name VERILOG_FILE verilog/tx_serial_7E1_core.v
 set_global_assignment -name VERILOG_FILE verilog/tx_serial_7E1_fd.v
 set_global_assignment -name VERILOG_FILE verilog/tx_serial_uc.v
-set_global_assignment -name VERILOG_FILE verilog/arquivos_professor/rx_serial_7E1.v
-set_global_assignment -name VERILOG_FILE verilog/arquivos_professor/rx_serial_7E1_fd.v
-set_global_assignment -name VERILOG_FILE verilog/arquivos_professor/rx_serial_uc.v
+set_global_assignment -name VERILOG_FILE verilog/rx_serial_7E1.v
+set_global_assignment -name VERILOG_FILE verilog/rx_serial_7E1_fd.v
+set_global_assignment -name VERILOG_FILE verilog/rx_serial_uc.v
 
 set_location_assignment PIN_M9 -to clock
 set_location_assignment PIN_U13 -to reset
@@ -48,10 +48,7 @@ set_location_assignment PIN_A12 -to trigger
 set_location_assignment PIN_T15 -to pwm
 set_location_assignment PIN_B16 -to saida_serial
 set_location_assignment PIN_K16 -to fim_posicao
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to entrada_serial
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to entrada_serial
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to sel_mux[0]
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to sel_mux[1]
 
 # LEDR
 set_location_assignment PIN_AA2 -to LEDR[0]
@@ -64,17 +61,6 @@ set_location_assignment PIN_U2 -to LEDR[6]
 set_location_assignment PIN_U1 -to LEDR[7]
 set_location_assignment PIN_L2 -to LEDR[8]
 set_location_assignment PIN_L1 -to LEDR[9]
-
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to LEDR[0]
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to LEDR[1]
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to LEDR[2]
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to LEDR[3]
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to LEDR[4]
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to LEDR[5]
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to LEDR[6]
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to LEDR[7]
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to LEDR[8]
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to LEDR[9]
 
 # HEX0
 set_location_assignment PIN_U21 -to HEX0[0]
