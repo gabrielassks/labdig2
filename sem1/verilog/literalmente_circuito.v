@@ -19,7 +19,7 @@ module literalmente_circuito (
 
     wire jogada_feita_w, acertou_w, fim_w, limpa_w, registra_w, zera_rod_w, conta_rod_w, tx_partida_w;
     wire [3:0] s_estado, s_jogada, s_rodada, s_gab;
-    wire [6:0] s_tx_ascii;
+    wire [7:0] s_tx_ascii;
     wire [11:0] distancia_atual;
     wire medir_sensor;
     reg [11:0] distancia_jogada;
@@ -90,7 +90,7 @@ module literalmente_circuito (
     end
     uart_jogo_distancia TRANSMISSOR_COM_PARTILHA (
         .clock(clock), .reset(reset_sensor),
-        .evento_jogo(tx_partida_w), .ascii_jogo(s_tx_ascii),
+        .evento_jogo(tx_partida_w), .ascii_jogo(s_tx_ascii[6:0]),
         .distancia_bcd(distancia_jogada),
         .serial_tx(UART_TX), .ocupado(),
         .perda_evento(uart_perda_evento)

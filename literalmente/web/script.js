@@ -1,0 +1,496 @@
+/**
+ * LiteralMente 2.0 - Javascript Logic (Semana 1 - Sensor HC-SR04 + Mock + UART)
+ */
+console.log("🚀 LiteralMente 2.0 carregado!");
+
+const screens = {
+    start: document.getElementById('screen-start'),
+    question: document.getElementById('screen-question'),
+    feedback: document.getElementById('screen-feedback'),
+    end: document.getElementById('screen-end')
+};
+
+const videoPlayer = document.getElementById('question-video');
+
+// Variáveis de Estado Global
+let dbQuestions = [];
+let currentQuestionIndex = 0;
+let correctAnswersCount = 0;
+let totalPlaysCount = 0;
+let isAnimating = false;
+let currentScreen = 'start';
+let videoLoopTimeout = null;
+
+// Estado do Sensor HC-SR04 (RF1)
+let ultimaDistanciaCm = null;
+let UltimoCodigoDistancia = "---";
+let historicoDistanciasFases = [];
+let ws = null;
+
+// Fallback CSV (Caso fetch local falhe por causa de CORS)
+const fallbackCSV = `id_fase,entonacao,caminho_video,alt_1,alt_2,alt_3,alt_4,gabarito
+1,Ênfase em 'I' (Eu),vid-1/vid-1.mp4,Fui eu quem disse,Outra pessoa disse isso,Ninguém disse nada,Eu esqueci o que disse,2
+2,Ênfase em 'Never' (Nunca),vid-2/vid-2.mp4,Eu disse isso ontem,Eu disse baixinho,Eu absolutamente não disse isso,Eu talvez tenha dito,3
+3,Ênfase em 'Said' (Disse),vid-3/vid-3.mp4,Eu escrevi ou dei a entender,Eu falei isso gritando,Eu disse para todo mundo,Ela escutou errado,1
+4,Ênfase em 'She' (Ela),vid-4/vid-4.mp4,Ela roubou mesmo,Fui eu quem roubou,Ninguém roubou nada,Foi outra pessoa que roubou,4
+5,Ênfase em 'Stole' (Roubou),vid-5/vid-5.mp4,Ela apenas pegou emprestado,Ela escondeu por brincadeira,Ela roubou e fugiu,Ela perdeu o dinheiro,1
+6,Ênfase em 'My' (Meu),vid-6/vid-6.mp4,Ela roubou o meu dinheiro,O dinheiro era de outra pessoa,O dinheiro era de mentira,Eu dei o dinheiro para ela,2
+7,Ênfase em 'Money' (Dinheiro),vid-7/vid-7.mp4,Ela pegou outra coisa que não era dinheiro,Ela roubou exatamente o dinheiro,Ela não pegou nada meu,Ela rasgou o dinheiro,1`;
+
+function parseCSV(csvText) {
+    const lines = csvText.trim().split('\n');
+    const headers = lines[0].split(',').map(h => h.trim());
+    return lines.slice(1).map(line => {
+        const values = line.split(',');
+        const obj = {};
+        headers.forEach((header, i) => {
+            obj[header] = values[i] ? values[i].trim() : '';
+        });
+        obj.id_fase = parseInt(obj.id_fase);
+        obj.gabarito = parseInt(obj.gabarito);
+        return obj;
+    });
+}
+
+async function initDatabase() {
+    try {
+        const response = await fetch('../assets/database/index.csv');
+        if (!response.ok) throw new Error('Não foi possível ler o CSV local.');
+        const csvText = await response.text();
+        dbQuestions = parseCSV(csvText);
+    } catch (e) {
+        console.warn("Fetch bloqueado. Usando modo standalone offline via string interna.", e);
+        dbQuestions = parseCSV(fallbackCSV);
+    }
+}
+
+function transitionTo(screenName) {
+    isAnimating = true;
+    currentScreen = screenName;
+
+    Object.values(screens).forEach(screen => screen.classList.remove('active'));
+
+    const newScreen = screens[screenName];
+    if (newScreen) {
+        newScreen.classList.add('active');
+    }
+
+    setTimeout(() => {
+        isAnimating = false;
+    }, 600);
+}
+
+function atualizarIndicadorFaseHUD() {
+    const el = document.getElementById('hud-phase-indicator');
+    if (el) {
+        const total = dbQuestions.length || 7;
+        const atual = Math.min(currentQuestionIndex + 1, total);
+        el.textContent = `Fase ${atual}/${total}`;
+    }
+}
+
+/**
+ * Atualiza o HUD de distância do sensor HC-SR04 (RF1) na fase atual e no feedback
+ */
+function registrarRecebimentoDistancia(codigoD) {
+    // codigoD vem no formato "D015", "D030", "D999", etc.
+    UltimoCodigoDistancia = codigoD;
+    const digitos = codigoD.substring(1);
+
+    const hudVal = document.getElementById('hud-distance-value');
+    const hudBadge = document.getElementById('hud-confidence-badge');
+    const hudBar = document.getElementById('hud-confidence-bar');
+    const phaseText = document.getElementById('phase-distance-text');
+    const feedbackInfo = document.getElementById('feedback-distance-info');
+    const logEl = document.getElementById('mock-serial-log');
+
+    if (logEl) {
+        logEl.textContent = `UART RX: pacote ${codigoD} recebido na Fase ${currentQuestionIndex + 1}`;
+    }
+
+    hudBadge.classList.remove('conf-high', 'conf-med', 'conf-low');
+
+    if (digitos === '999' || isNaN(parseInt(digitos, 10))) {
+        ultimaDistanciaCm = null;
+        hudVal.textContent = `TIMEOUT (${codigoD})`;
+        hudBadge.textContent = 'Sem Eco / Fora de Alcance';
+        hudBadge.classList.add('conf-low');
+        hudBar.style.width = '10%';
+        if (phaseText) phaseText.textContent = `Timeout (${codigoD})`;
+        if (feedbackInfo) feedbackInfo.textContent = `📏 Sensor HC-SR04 na Fase ${currentQuestionIndex + 1}: Timeout (${codigoD})`;
+        historicoDistanciasFases[currentQuestionIndex] = `Fase ${currentQuestionIndex + 1}: Timeout (${codigoD})`;
+        return;
+    }
+
+    const cm = parseInt(digitos, 10);
+    ultimaDistanciaCm = cm;
+
+    hudVal.textContent = `${cm} cm (${codigoD})`;
+
+    // Classificação de proximidade/engajamento (RF1 / RF2)
+    let nivelTexto = '';
+    let pct = 50;
+    if (cm <= 25) {
+        nivelTexto = 'Alta Confiança (Próximo)';
+        hudBadge.classList.add('conf-high');
+        pct = Math.max(75, Math.min(100, 100 - (cm - 5)));
+    } else if (cm <= 50) {
+        nivelTexto = 'Média Confiança';
+        hudBadge.classList.add('conf-med');
+        pct = 55;
+    } else {
+        nivelTexto = 'Baixa Confiança (Distante)';
+        hudBadge.classList.add('conf-low');
+        pct = 25;
+    }
+
+    hudBadge.textContent = nivelTexto;
+    hudBar.style.width = `${pct}%`;
+
+    if (phaseText) {
+        phaseText.textContent = `${cm} cm (${codigoD})`;
+    }
+    if (feedbackInfo) {
+        feedbackInfo.textContent = `📏 Distância recebida na Fase ${currentQuestionIndex + 1}: ${cm} cm (${codigoD}) — ${nivelTexto}`;
+    }
+
+    historicoDistanciasFases[currentQuestionIndex] = `Fase ${currentQuestionIndex + 1}: ${cm} cm (${codigoD})`;
+}
+
+function startGame() {
+    currentQuestionIndex = 0;
+    correctAnswersCount = 0;
+    totalPlaysCount = 0;
+    historicoDistanciasFases = [];
+    atualizarIndicadorFaseHUD();
+
+    transitionTo('question');
+
+    setTimeout(() => {
+        loadQuestion(currentQuestionIndex);
+    }, 650);
+}
+
+function loadQuestion(index) {
+    if (index >= dbQuestions.length) {
+        finishGame();
+        return;
+    }
+
+    atualizarIndicadorFaseHUD();
+    const question = dbQuestions[index];
+
+    videoPlayer.src = `../assets/media/${question.caminho_video}`;
+    videoPlayer.play().catch(e => console.warn("Autoplay aguardando interação:", e));
+
+    document.getElementById('opt-text-1').textContent = question.alt_1;
+    document.getElementById('opt-text-2').textContent = question.alt_2;
+    document.getElementById('opt-text-3').textContent = question.alt_3;
+    document.getElementById('opt-text-4').textContent = question.alt_4;
+
+    const cards = document.querySelectorAll('.option-card');
+    cards.forEach(card => card.classList.remove('selected'));
+}
+
+/**
+ * Processa resposta quando jogado via teclado/clique local (sem botões físicos na FPGA)
+ * e simula também o pacote de distância Dxxx configurado no slider Mock!
+ */
+function processAnswer(optionIndex) {
+    if (isAnimating) return;
+
+    if (videoLoopTimeout) clearTimeout(videoLoopTimeout);
+    videoPlayer.pause();
+
+    const question = dbQuestions[currentQuestionIndex];
+    const isCorrect = (optionIndex === question.gabarito);
+
+    // Se o usuário respondeu pelo teclado/clique local, registra também a distância atual do slider Mock
+    const slider = document.getElementById('mock-dist-slider');
+    if (slider) {
+        const cmStr = String(slider.value).padStart(3, '0');
+        registrarRecebimentoDistancia(`D${cmStr}`);
+    }
+
+    showFeedback(isCorrect);
+}
+
+function showFeedback(isCorrect) {
+    if (videoLoopTimeout) clearTimeout(videoLoopTimeout);
+    videoPlayer.pause();
+
+    const feedbackPanel = document.getElementById('feedback-panel');
+    const feedbackTitle = document.getElementById('feedback-title');
+
+    feedbackPanel.classList.remove('state-success', 'state-error');
+
+    if (isCorrect) {
+        correctAnswersCount++;
+        feedbackPanel.classList.add('state-success');
+        feedbackTitle.textContent = "Acertou!";
+    } else {
+        feedbackPanel.classList.add('state-error');
+        feedbackTitle.textContent = "Errou!";
+    }
+    totalPlaysCount++;
+
+    transitionTo('feedback');
+}
+
+function avancarFase() {
+    // Avança sempre, alinhado ao control_unit.v (ACERTO e ERRO vão para AVANCA)
+    currentQuestionIndex++;
+
+    if (currentQuestionIndex < dbQuestions.length) {
+        transitionTo('question');
+        setTimeout(() => {
+            loadQuestion(currentQuestionIndex);
+        }, 650);
+    } else {
+        finishGame();
+    }
+}
+
+function finishGame() {
+    if (videoLoopTimeout) clearTimeout(videoLoopTimeout);
+    videoPlayer.pause();
+
+    document.getElementById('final-correct').textContent = correctAnswersCount;
+    document.getElementById('final-total').textContent = totalPlaysCount;
+
+    // Renderiza histórico de distâncias recebidas em cada fase
+    const histList = document.getElementById('distance-history-list');
+    if (histList) {
+        const itensValidos = historicoDistanciasFases.filter(Boolean);
+        if (itensValidos.length === 0) {
+            histList.textContent = 'Nenhuma leitura de distância registrada nesta partida.';
+        } else {
+            histList.innerHTML = '';
+            itensValidos.forEach(item => {
+                const span = document.createElement('span');
+                span.className = 'history-tag';
+                span.textContent = item;
+                histList.appendChild(span);
+            });
+        }
+    }
+
+    transitionTo('end');
+}
+
+function resetGame() {
+    if (videoLoopTimeout) clearTimeout(videoLoopTimeout);
+    videoPlayer.pause();
+    currentQuestionIndex = 0;
+    atualizarIndicadorFaseHUD();
+    transitionTo('start');
+}
+
+/**
+ * Trata todos os comandos vindos da FPGA (ou do Simulador Mock)
+ */
+function tratarComandoFPGA(comando) {
+    console.log(`📡 Comando processado: ${comando}`);
+    const logEl = document.getElementById('mock-serial-log');
+    if (logEl) {
+        logEl.textContent = `UART RX: '${comando}' recebido`;
+    }
+
+    if (comando === 'S') {
+        startGame();
+    } else if (comando === '1') {
+        showFeedback(true);
+    } else if (comando === '0') {
+        showFeedback(false);
+    } else if (comando === 'P') {
+        avancarFase();
+    } else if (comando === 'F') {
+        finishGame();
+    } else if (comando === 'R') {
+        console.log("🔄 Reset acionado!");
+        resetGame();
+    } else if (comando.startsWith('D') && comando.length === 4) {
+        registrarRecebimentoDistancia(comando);
+    }
+}
+
+/**
+ * Envia comando pelo WebSocket (se conectado ao servidor.py) ou executa localmente no navegador
+ */
+function dispararPacoteMock(pacote) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(pacote);
+    } else {
+        // Executa direto no front caso index.html tenha sido aberto sem servidor Python
+        if ((pacote.startsWith('1D') || pacote.startsWith('0D')) && pacote.length >= 5) {
+            tratarComandoFPGA(pacote[0]);
+            tratarComandoFPGA(pacote.substring(1, 5));
+        } else {
+            tratarComandoFPGA(pacote);
+        }
+    }
+}
+
+// Controlador de Eventos de Teclado
+document.addEventListener('keydown', (event) => {
+    const key = event.key.toUpperCase();
+
+    // Tecla M minimiza/expande o painel Mock
+    if (key === 'M') {
+        const body = document.getElementById('mock-panel-body');
+        if (body) body.classList.toggle('collapsed');
+        return;
+    }
+
+    if (key === 'R' && !isAnimating) {
+        resetGame();
+        return;
+    }
+
+    if (isAnimating) return;
+
+    switch (currentScreen) {
+        case 'start':
+            if (['1', '2', '3', '4', 'S', 'ENTER', ' '].includes(key)) {
+                startGame();
+            }
+            break;
+
+        case 'question':
+            if (['1', '2', '3', '4'].includes(key)) {
+                const choice = parseInt(key, 10);
+                processAnswer(choice);
+            }
+            break;
+
+        case 'feedback':
+            if (['P', '1', '2', '3', '4', 'ENTER', ' '].includes(key)) {
+                avancarFase();
+            }
+            break;
+
+        case 'end':
+            break;
+    }
+});
+
+// Inicialização da página, cliques nas opções e painel Mock
+window.onload = () => {
+    initDatabase();
+
+    videoPlayer.addEventListener('ended', () => {
+        videoLoopTimeout = setTimeout(() => {
+            if (currentScreen === 'question') {
+                videoPlayer.play().catch(e => console.warn(e));
+            }
+        }, 2000);
+    });
+
+    // Permite clicar nas alternativas com o mouse (útil hoje sem os botões arcade!)
+    document.querySelectorAll('.option-card').forEach(card => {
+        card.addEventListener('click', () => {
+            if (currentScreen === 'question' && !isAnimating) {
+                const opt = parseInt(card.getAttribute('data-opt'), 10);
+                if (opt) processAnswer(opt);
+            }
+        });
+    });
+
+    // Configuração do Painel Mock (Simulador FPGA + HC-SR04)
+    const slider = document.getElementById('mock-dist-slider');
+    const distLabel = document.getElementById('mock-dist-label');
+    const codePreview = document.getElementById('mock-code-preview');
+
+    function obterCodigoDAtual() {
+        if (codePreview && codePreview.dataset.override === 'D999') {
+            return 'D999';
+        }
+        const val = slider ? parseInt(slider.value, 10) : 15;
+        return 'D' + String(val).padStart(3, '0');
+    }
+
+    if (slider) {
+        slider.addEventListener('input', () => {
+            if (codePreview) delete codePreview.dataset.override;
+            const codigo = obterCodigoDAtual();
+            if (distLabel) distLabel.textContent = `${slider.value} cm`;
+            if (codePreview) codePreview.textContent = codigo;
+        });
+    }
+
+    document.querySelectorAll('.mock-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+            const d = chip.getAttribute('data-dist');
+            if (d === '999') {
+                if (distLabel) distLabel.textContent = 'Timeout';
+                if (codePreview) {
+                    codePreview.textContent = 'D999';
+                    codePreview.dataset.override = 'D999';
+                }
+                dispararPacoteMock('D999');
+            } else if (slider) {
+                if (codePreview) delete codePreview.dataset.override;
+                slider.value = d;
+                const codigo = 'D' + String(d).padStart(3, '0');
+                if (distLabel) distLabel.textContent = `${d} cm`;
+                if (codePreview) codePreview.textContent = codigo;
+                dispararPacoteMock(codigo);
+            }
+        });
+    });
+
+    const toggleBtn = document.getElementById('mock-toggle-btn');
+    if (toggleBtn) {
+        toggleBtn.addEventListener('click', () => {
+            const body = document.getElementById('mock-panel-body');
+            if (body) body.classList.toggle('collapsed');
+        });
+    }
+
+    document.getElementById('btn-mock-start')?.addEventListener('click', () => dispararPacoteMock('S'));
+    document.getElementById('btn-mock-dist')?.addEventListener('click', () => dispararPacoteMock(obterCodigoDAtual()));
+    document.getElementById('btn-mock-hit')?.addEventListener('click', () => dispararPacoteMock('1' + obterCodigoDAtual()));
+    document.getElementById('btn-mock-err')?.addEventListener('click', () => dispararPacoteMock('0' + obterCodigoDAtual()));
+    document.getElementById('btn-mock-next')?.addEventListener('click', () => dispararPacoteMock('P'));
+    document.getElementById('btn-mock-reset')?.addEventListener('click', () => dispararPacoteMock('R'));
+
+    // Remove marca d'água do Unicorn Studio se surgir
+    const observer = new MutationObserver(() => {
+        const marcaDagua = document.querySelector('a[href*="unicorn.studio"]');
+        if (marcaDagua) {
+            marcaDagua.remove();
+            observer.disconnect();
+        }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    conectarWebSocket();
+};
+
+function conectarWebSocket() {
+    const dot = document.getElementById('ws-status-dot');
+    try {
+        ws = new WebSocket('ws://localhost:8765');
+
+        ws.onopen = () => {
+            console.log('✅ Conectado ao Python via WebSocket!');
+            if (dot) dot.classList.add('online');
+        };
+
+        ws.onmessage = (event) => {
+            const comando = event.data.trim();
+            tratarComandoFPGA(comando);
+        };
+
+        ws.onclose = () => {
+            if (dot) dot.classList.remove('online');
+            setTimeout(conectarWebSocket, 2000);
+        };
+
+        ws.onerror = () => {
+            if (dot) dot.classList.remove('online');
+        };
+    } catch (e) {
+        console.warn("WebSocket offline, operando em modo local.", e);
+    }
+}

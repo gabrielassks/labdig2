@@ -49,15 +49,15 @@ module tx_serial_7N2 (
 	 
     // fluxo de dados
     tx_serial_7N2_fd U1_FD (
-        .clock        ( clock          ),
-        .reset        ( s_reset        ),
-        .zera         ( s_zera         ),
-        .conta        ( s_conta        ),
-        .carrega      ( s_carrega      ),
-        .desloca      ( s_desloca      ),
-        .dados_ascii  ( dados_ascii    ),
-        .saida_serial ( s_saida_serial ),
-        .fim          ( s_fim          )
+        .clock        ( clock             ),
+        .reset        ( s_reset           ),
+        .zera         ( s_zera            ),
+        .conta        ( s_conta           ),
+        .carrega      ( s_carrega         ),
+        .desloca      ( s_desloca         ),
+        .dados_ascii  ( {1'b0, dados_ascii} ),
+        .saida_serial ( s_saida_serial    ),
+        .fim          ( s_fim             )
     );
 
 
