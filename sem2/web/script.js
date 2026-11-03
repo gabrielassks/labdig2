@@ -1,7 +1,7 @@
 /**
- * LiteralMente 2.0 - Javascript Logic (Semana 1 - Sensor HC-SR04 + Mock + UART)
+ * LiteralMente 2.0 - Javascript Logic (Semana 2 - Sensor HC-SR04 + Pontuação Ponderada RF2 + UART)
  */
-console.log("🚀 LiteralMente 2.0 carregado!");
+console.log("🚀 LiteralMente 2.0 (Semana 2) carregado!");
 
 const screens = {
     start: document.getElementById('screen-start'),
@@ -17,17 +17,20 @@ let dbQuestions = [];
 let currentQuestionIndex = 0;
 let correctAnswersCount = 0;
 let totalPlaysCount = 0;
+let weightedScoreTotal = 0;
 let isAnimating = false;
 let currentScreen = 'start';
 let videoLoopTimeout = null;
 
-// Estado do Sensor HC-SR04 (RF1)
+// Estado do Sensor HC-SR04 (RF1) e Pontuação Ponderada (RF2)
 let ultimaDistanciaCm = null;
 let UltimoCodigoDistancia = "---";
 let historicoDistanciasFases = [];
 let ws = null;
 let modoHardware = "MOCK";
 let recebendoDistanciaDaRodada = false;
+let ultimoResultadoRodada = null; // true (acerto), false (erro), ou null
+let pontuacaoRodadaContabilizada = false;
 
 // Fallback CSV (Caso fetch local falhe por causa de CORS)
 const fallbackCSV = `id_fase,entonacao,caminho_video,alt_1,alt_2,alt_3,alt_4,gabarito
@@ -82,6 +85,70 @@ function transitionTo(screenName) {
     }, 600);
 }
 
+const PONTUACAO_MAXIMA_PARTIDA = 140; // 7 fases * 20 XP max (peso 2.0x)
+
+function obterNivelBarraPontuacao(xpTotal) {
+    if (xpTotal >= 120) return { nivel: 4, rotulo: 'NV. 4 MAX', titulo: 'Mestre da Prosódia' };
+    if (xpTotal >= 80)  return { nivel: 3, rotulo: 'NV. 3', titulo: 'Comunicador Confiante' };
+    if (xpTotal >= 40)  return { nivel: 2, rotulo: 'NV. 2', titulo: 'Observador Atento' };
+    return { nivel: 1, rotulo: 'NV. 1', titulo: 'Explorador Iniciante' };
+}
+
+/**
+ * Atualiza e anima a Barra de Pontuação estilo RPG (RF3 / Figura 2 / Figura 4 do PDF)
+ * Equivalente a PC_animar_barra_de_pontuacao(pts_rodada, peso_confianca)
+ */
+function animarBarraDePontuacao(ptsRodada = 0, pesoConfianca = 1.0, nivelTexto = 'Aguardando leitura do sensor...') {
+    const pct = Math.min(100, Math.round((weightedScoreTotal / PONTUACAO_MAXIMA_PARTIDA) * 100));
+    const infoNivel = obterNivelBarraPontuacao(weightedScoreTotal);
+
+    // 1. Barra Vertical na Tela de Pergunta (Figura 4 do PDF)
+    const vFill = document.getElementById('rpg-vertical-fill');
+    const vScore = document.getElementById('rpg-vertical-score');
+    const vLvl = document.getElementById('rpg-level-badge');
+    const vMult = document.getElementById('rpg-vertical-mult');
+    const vBar = document.getElementById('rpg-vertical-progressbar');
+
+    if (vFill) {
+        vFill.style.height = `${pct}%`;
+        if (ptsRodada > 0) {
+            vFill.classList.add('pulse-bonus');
+            setTimeout(() => vFill.classList.remove('pulse-bonus'), 900);
+        }
+    }
+    if (vScore) vScore.textContent = `${weightedScoreTotal}`;
+    if (vLvl) vLvl.textContent = infoNivel.rotulo;
+    if (vMult) vMult.textContent = `${pesoConfianca.toFixed(1)}x`;
+    if (vBar) vBar.setAttribute('aria-valuenow', String(weightedScoreTotal));
+
+    // 2. Barra Horizontal Animada na Tela de Feedback (RF3 / Figura 2 do PDF)
+    const fFill = document.getElementById('feedback-rpg-fill');
+    const fLvl = document.getElementById('feedback-rpg-level');
+    const fGain = document.getElementById('feedback-rpg-gain');
+    const fConf = document.getElementById('feedback-rpg-confidence-label');
+    const fTotal = document.getElementById('feedback-rpg-total-label');
+
+    if (fFill) fFill.style.width = `${pct}%`;
+    if (fLvl) fLvl.textContent = infoNivel.rotulo;
+    if (fGain) {
+        fGain.textContent = ptsRodada > 0 ? `+${ptsRodada} XP (${pesoConfianca.toFixed(1)}x)` : `+0 XP`;
+        fGain.classList.toggle('gain-zero', ptsRodada === 0);
+    }
+    if (fConf) fConf.textContent = nivelTexto;
+    if (fTotal) fTotal.textContent = `${weightedScoreTotal} / ${PONTUACAO_MAXIMA_PARTIDA} XP (${pct}%)`;
+
+    // 3. Barra de Resumo Final na Tela de Fim de Jogo (PC_exibir_resumo_e_barra_final)
+    const eFill = document.getElementById('end-rpg-fill');
+    const eLvl = document.getElementById('end-rpg-level');
+    const eRank = document.getElementById('end-rpg-rank');
+    const eTotal = document.getElementById('end-rpg-total-label');
+
+    if (eFill) eFill.style.width = `${pct}%`;
+    if (eLvl) eLvl.textContent = infoNivel.rotulo;
+    if (eRank) eRank.textContent = infoNivel.titulo;
+    if (eTotal) eTotal.textContent = `${weightedScoreTotal} / ${PONTUACAO_MAXIMA_PARTIDA} XP (${pct}%)`;
+}
+
 function atualizarIndicadorFaseHUD() {
     const el = document.getElementById('hud-phase-indicator');
     if (el) {
@@ -89,10 +156,67 @@ function atualizarIndicadorFaseHUD() {
         const atual = Math.min(currentQuestionIndex + 1, total);
         el.textContent = `Fase ${atual}/${total}`;
     }
+    const scoreEl = document.getElementById('hud-score-value');
+    if (scoreEl) {
+        scoreEl.textContent = `${weightedScoreTotal} pts`;
+    }
 }
 
 /**
- * Atualiza o HUD de distância do sensor HC-SR04 (RF1) na fase atual e no feedback
+ * Classifica a distância em níveis de confiança conforme Figura 10 da Semana 2 (RF2):
+ * - distancia < 30 cm  -> peso 2.0 (Alta confiança)
+ * - distancia < 60 cm  -> peso 1.5 (Média confiança)
+ * - distancia >= 60 cm -> peso 1.0 (Baixa confiança)
+ */
+function calcularPesoConfianca(distanciaCm) {
+    if (distanciaCm === null || isNaN(distanciaCm) || distanciaCm >= 999) {
+        return { peso: 1.0, nivelTexto: 'Baixa confiança (1.0x · Timeout)', classe: 'conf-low', pct: 20 };
+    }
+    if (distanciaCm < 30) {
+        const pct = Math.max(75, Math.min(100, 100 - Math.max(0, distanciaCm - 5)));
+        return { peso: 2.0, nivelTexto: 'Alta confiança (2.0x)', classe: 'conf-high', pct };
+    } else if (distanciaCm < 60) {
+        return { peso: 1.5, nivelTexto: 'Média confiança (1.5x)', classe: 'conf-med', pct: 60 };
+    } else {
+        return { peso: 1.0, nivelTexto: 'Baixa confiança (1.0x)', classe: 'conf-low', pct: 30 };
+    }
+}
+
+function consolidarPontuacaoDaRodada() {
+    if (pontuacaoRodadaContabilizada || ultimoResultadoRodada === null || !recebendoDistanciaDaRodada) {
+        return;
+    }
+    pontuacaoRodadaContabilizada = true;
+
+    const { peso, nivelTexto } = calcularPesoConfianca(ultimaDistanciaCm);
+    const pontosRodada = ultimoResultadoRodada ? Math.round(10 * peso) : 0;
+    weightedScoreTotal += pontosRodada;
+
+    const scoreEl = document.getElementById('hud-score-value');
+    if (scoreEl) {
+        scoreEl.textContent = `${weightedScoreTotal} pts`;
+    }
+
+    const distStr = ultimaDistanciaCm === null ? `Timeout (${UltimoCodigoDistancia})` : `${ultimaDistanciaCm} cm (${UltimoCodigoDistancia})`;
+    const feedbackInfo = document.getElementById('feedback-distance-info');
+    if (feedbackInfo) {
+        feedbackInfo.textContent = `📏 ${distStr} — ${nivelTexto} → +${pontosRodada} pts (Total: ${weightedScoreTotal} pts)`;
+    }
+
+    animarBarraDePontuacao(
+        pontosRodada,
+        peso,
+        ultimoResultadoRodada
+            ? `${distStr} · ${nivelTexto} → Bônus aplicado!`
+            : `${distStr} · Resposta incorreta (+0 XP)`
+    );
+
+    historicoDistanciasFases[currentQuestionIndex] =
+        `Fase ${currentQuestionIndex + 1}: ${distStr} · ${peso.toFixed(1)}x · +${pontosRodada} pts`;
+}
+
+/**
+ * Atualiza o HUD de distância do sensor HC-SR04 (RF1) e confiança (RF2) na fase atual e no feedback
  */
 function registrarRecebimentoDistancia(codigoD) {
     // codigoD vem no formato "D015", "D030", "D999", etc.
@@ -115,13 +239,19 @@ function registrarRecebimentoDistancia(codigoD) {
 
     if (digitos === '999' || isNaN(parseInt(digitos, 10))) {
         ultimaDistanciaCm = null;
+        const infoConf = calcularPesoConfianca(null);
         hudVal.textContent = `TIMEOUT (${codigoD})`;
-        hudBadge.textContent = 'Sem Eco / Fora de Alcance';
-        hudBadge.classList.add('conf-low');
-        hudBar.style.width = '10%';
+        hudBadge.textContent = infoConf.nivelTexto;
+        hudBadge.classList.add(infoConf.classe);
+        hudBar.style.width = `${infoConf.pct}%`;
         if (phaseText) phaseText.textContent = `Timeout (${codigoD})`;
-        if (feedbackInfo) feedbackInfo.textContent = `📏 Sensor HC-SR04 na Fase ${currentQuestionIndex + 1}: Timeout (${codigoD})`;
-        historicoDistanciasFases[currentQuestionIndex] = `Fase ${currentQuestionIndex + 1}: Timeout (${codigoD})`;
+        if (feedbackInfo && ultimoResultadoRodada === null) {
+            feedbackInfo.textContent = `📏 Sensor HC-SR04 na Fase ${currentQuestionIndex + 1}: Timeout (${codigoD}) — ${infoConf.nivelTexto}`;
+        }
+        if (ultimoResultadoRodada === null) {
+            historicoDistanciasFases[currentQuestionIndex] = `Fase ${currentQuestionIndex + 1}: Timeout (${codigoD})`;
+        }
+        consolidarPontuacaoDaRodada();
         return;
     }
 
@@ -130,43 +260,38 @@ function registrarRecebimentoDistancia(codigoD) {
 
     hudVal.textContent = `${cm} cm (${codigoD})`;
 
-    // Classificação de proximidade/engajamento (RF1 / RF2)
-    let nivelTexto = '';
-    let pct = 50;
-    if (cm <= 15) {
-        nivelTexto = 'Muito perto';
-        hudBadge.classList.add('conf-high');
-        pct = Math.max(75, Math.min(100, 100 - (cm - 5)));
-    } else if (cm <= 35) {
-        nivelTexto = 'Médio';
-        hudBadge.classList.add('conf-med');
-        pct = 55;
-    } else {
-        nivelTexto = 'Longe';
-        hudBadge.classList.add('conf-low');
-        pct = 25;
-    }
+    // Classificação de confiança e multiplicador (RF1 / RF2 - Semana 2)
+    const { peso, nivelTexto, classe, pct } = calcularPesoConfianca(cm);
 
     hudBadge.textContent = nivelTexto;
+    hudBadge.classList.add(classe);
     hudBar.style.width = `${pct}%`;
+
+    const vMult = document.getElementById('rpg-vertical-mult');
+    if (vMult) vMult.textContent = `${peso.toFixed(1)}x`;
 
     if (phaseText) {
         phaseText.textContent = `${cm} cm (${codigoD})`;
     }
-    if (feedbackInfo) {
+    if (feedbackInfo && ultimoResultadoRodada === null) {
         feedbackInfo.textContent = `📏 Distância recebida na Fase ${currentQuestionIndex + 1}: ${cm} cm (${codigoD}) — ${nivelTexto}`;
     }
+    if (ultimoResultadoRodada === null) {
+        historicoDistanciasFases[currentQuestionIndex] = `Fase ${currentQuestionIndex + 1}: ${cm} cm (${codigoD})`;
+    }
 
-    historicoDistanciasFases[currentQuestionIndex] = `Fase ${currentQuestionIndex + 1}: ${cm} cm (${codigoD})`;
+    consolidarPontuacaoDaRodada();
 }
 
 function startGame() {
     currentQuestionIndex = 0;
     correctAnswersCount = 0;
     totalPlaysCount = 0;
+    weightedScoreTotal = 0;
     historicoDistanciasFases = [];
     limparDistanciaRodada();
     atualizarIndicadorFaseHUD();
+    animarBarraDePontuacao(0, 1.0, 'Início da partida');
 
     transitionTo('question');
 
@@ -226,6 +351,8 @@ function showFeedback(isCorrect) {
     if (videoLoopTimeout) clearTimeout(videoLoopTimeout);
     videoPlayer.pause();
 
+    ultimoResultadoRodada = isCorrect;
+
     const feedbackPanel = document.getElementById('feedback-panel');
     const feedbackTitle = document.getElementById('feedback-title');
 
@@ -241,7 +368,11 @@ function showFeedback(isCorrect) {
     }
     totalPlaysCount++;
     const info = document.getElementById('feedback-distance-info');
-    if (info && !recebendoDistanciaDaRodada) info.textContent = '📏 Aguardando distância da resposta...';
+    if (info && !recebendoDistanciaDaRodada) {
+        info.textContent = '📏 Aguardando distância da resposta...';
+    } else {
+        consolidarPontuacaoDaRodada();
+    }
 
     transitionTo('feedback');
 }
@@ -264,8 +395,11 @@ function finishGame() {
     if (videoLoopTimeout) clearTimeout(videoLoopTimeout);
     videoPlayer.pause();
 
+    const finalScoreEl = document.getElementById('final-score');
+    if (finalScoreEl) finalScoreEl.textContent = `${weightedScoreTotal} pts`;
     document.getElementById('final-correct').textContent = correctAnswersCount;
     document.getElementById('final-total').textContent = totalPlaysCount;
+    animarBarraDePontuacao(0, 1.0, 'Partida concluída');
 
     // Renderiza histórico de distâncias recebidas em cada fase
     const histList = document.getElementById('distance-history-list');
@@ -291,8 +425,12 @@ function resetGame() {
     if (videoLoopTimeout) clearTimeout(videoLoopTimeout);
     videoPlayer.pause();
     currentQuestionIndex = 0;
+    correctAnswersCount = 0;
+    totalPlaysCount = 0;
+    weightedScoreTotal = 0;
     limparDistanciaRodada();
     atualizarIndicadorFaseHUD();
+    animarBarraDePontuacao(0, 1.0, 'Sistema reiniciado');
     transitionTo('start');
 }
 
@@ -302,6 +440,8 @@ function resetGame() {
 function limparDistanciaRodada() {
     ultimaDistanciaCm = null;
     recebendoDistanciaDaRodada = false;
+    ultimoResultadoRodada = null;
+    pontuacaoRodadaContabilizada = false;
     UltimoCodigoDistancia = '---';
     const val = document.getElementById('hud-distance-value');
     const badge = document.getElementById('hud-confidence-badge');

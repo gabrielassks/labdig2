@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """
 servidor.py - Servidor HTTP + WebSocket (Stdlib Puro, Zero Dependencias Externas)
-Projeto LiteralMente 2.0 - Semana 1
+Projeto LiteralMente 2.0 - Semana 2 (Sensor HC-SR04 + Pontuacao Ponderada por Confianca)
 
 Recursos:
 1. Servidor HTTP integrado na porta 8000 (serve a interface web/ e os videos em assets/)
    -> Acesse: http://localhost:8000/web/index.html
 2. Servidor WebSocket RFC 6455 integrado na porta 8765 (sem precisar de pip install websockets!)
-3. Leitura Serial Inteligente (115200 baud):
+3. Leitura Serial Inteligente (115200 baud, 7N2):
    - Separa eventos de 1 caractere ('S', '1', '0', 'P', 'F', 'R') do pacote 'Dxxx\\n' do sensor HC-SR04.
    - Evita que os digitos '0' e '1' dentro de 'D015' sejam interpretados como Erro ou Acerto!
+   - Calcula o peso de confianca (RF2 - Figura 10: <30cm -> 2.0x, <60cm -> 1.5x, >=60cm -> 1.0x)
+     e a pontuacao ponderada da rodada (10 * peso no acerto, 0 no erro).
 4. Modo Mock/Simulador automatico caso a porta serial fisica nao esteja disponivel (ou passando --mock),
    e aceita comandos vindos do painel de simulacao do navegador via WebSocket!
 """
@@ -169,10 +171,63 @@ async def tratar_cliente_ws(reader: asyncio.StreamReader, writer: asyncio.Stream
 
 
 # =====================================================================
-# Maquina de Estados para Decodificacao dos Pacotes da FPGA
+# Maquina de Estados para Decodificacao dos Pacotes da FPGA e Calculo RF2
 # =====================================================================
 estado_dist = False
 buffer_dist = ""
+ultimo_veredito = None  # '1' (ACERTO) ou '0' (ERRO) aguardando o pacote Dxxx da rodada
+pontuacao_total = 0
+rodada_atual = 1
+
+
+def calcular_peso_confianca(distancia_filtrada: int | None) -> tuple[float, str]:
+    """
+    Classifica a distancia espacial em niveis de confianca conforme Figura 10 (Semana 2 - RF2):
+    - distancia < 30 cm  -> peso 2.0 (Alta confianca)
+    - distancia < 60 cm  -> peso 1.5 (Media confianca)
+    - distancia >= 60 cm -> peso 1.0 (Baixa confianca)
+    """
+    if distancia_filtrada is None or distancia_filtrada >= 999:
+        return 1.0, "Baixa confiança (Timeout/Sem eco)"
+    if distancia_filtrada < 30:
+        return 2.0, "Alta confiança (< 30 cm)"
+    elif distancia_filtrada < 60:
+        return 1.5, "Média confiança (30-59 cm)"
+    else:
+        return 1.0, "Baixa confiança (>= 60 cm)"
+
+
+async def finalizar_pacote_distancia(codigo_3dig: str):
+    """
+    Processa o pacote Dxxx completo, calcula o peso de confianca e os pontos ponderados
+    se estiver associado a uma jogada ('1' ou '0'), e transmite via WebSocket.
+    """
+    global ultimo_veredito, pontuacao_total
+
+    pacote_d = f"D{codigo_3dig}"
+    eh_valido = codigo_3dig.isdigit() and codigo_3dig != "999"
+    dist_cm = int(codigo_3dig) if eh_valido else None
+    dist_str = f"{dist_cm} cm" if dist_cm is not None else "Timeout (999)"
+
+    peso, nivel_confianca = calcular_peso_confianca(dist_cm)
+
+    if ultimo_veredito in ("1", "0"):
+        acertou = ultimo_veredito == "1"
+        pontos_rodada = int(10 * peso) if acertou else 0
+        pontuacao_total += pontos_rodada
+        res_str = "ACERTO" if acertou else "ERRO"
+        print(
+            f"📏 [Sensor HC-SR04 + RF2] Rodada {rodada_atual}: {pacote_d} ({dist_str}) | "
+            f"{nivel_confianca} (peso {peso:.1f}x) | Resultado: {res_str} -> +{pontos_rodada} pts (Total: {pontuacao_total} pts)"
+        )
+        ultimo_veredito = None
+    else:
+        print(
+            f"📏 [Sensor HC-SR04] Leitura avulsa: {pacote_d} -> {dist_str} | "
+            f"{nivel_confianca} (peso {peso:.1f}x)"
+        )
+
+    await broadcast_ws(pacote_d)
 
 
 async def processar_fluxo_caracteres(texto: str):
@@ -181,24 +236,19 @@ async def processar_fluxo_caracteres(texto: str):
     Garante que 'D025' seja agrupado e enviado como um unico comando 'D025' ao navegador,
     sem disparar '0' (Erro) ou '1' (Acerto) por engano!
     """
-    global estado_dist, buffer_dist
+    global estado_dist, buffer_dist, ultimo_veredito, pontuacao_total, rodada_atual
 
     for ch in texto:
         if estado_dist:
             if ch in ("\n", "\r", "#"):
                 if len(buffer_dist) > 0:
-                    pacote_d = f"D{buffer_dist.zfill(3)}"
-                    print(f"📏 [Sensor HC-SR04] FPGA enviou distância: {pacote_d} ({int(buffer_dist) if buffer_dist.isdigit() else buffer_dist} cm)")
-                    await broadcast_ws(pacote_d)
+                    await finalizar_pacote_distancia(buffer_dist.zfill(3))
                 estado_dist = False
                 buffer_dist = ""
             else:
                 buffer_dist += ch
                 if len(buffer_dist) == 3:
-                    pacote_d = f"D{buffer_dist}"
-                    dist_str = f"{int(buffer_dist)} cm" if buffer_dist.isdigit() and buffer_dist != "999" else "Timeout (999)"
-                    print(f"📏 [Sensor HC-SR04] FPGA enviou distância: {pacote_d} -> {dist_str}")
-                    await broadcast_ws(pacote_d)
+                    await finalizar_pacote_distancia(buffer_dist)
                     estado_dist = False
                     buffer_dist = ""
             continue
@@ -210,12 +260,21 @@ async def processar_fluxo_caracteres(texto: str):
             estado_dist = True
             buffer_dist = ""
         elif ch in ("S", "1", "0", "P", "F", "R"):
+            if ch in ("S", "R"):
+                rodada_atual = 1
+                pontuacao_total = 0
+                ultimo_veredito = None
+            elif ch in ("1", "0"):
+                ultimo_veredito = ch
+            elif ch == "P":
+                rodada_atual = min(rodada_atual + 1, 7)
+
             nomes = {
                 "S": "START (Início do Jogo)",
                 "1": "ACERTO (Resposta Correta)",
                 "0": "ERRO (Resposta Incorreta)",
-                "P": "PRÓXIMA RODADA",
-                "F": "FIM DE JOGO",
+                "P": f"PRÓXIMA RODADA (Rodada {rodada_atual}/7)",
+                "F": f"FIM DE JOGO (Pontuação Final: {pontuacao_total} pts)",
                 "R": "RESET GLOBAL",
             }
             print(f"🎮 [Evento Jogo] FPGA enviou: '{ch}' -> {nomes.get(ch, ch)}")
@@ -357,7 +416,7 @@ async def main():
     server_ws = await asyncio.start_server(tratar_cliente_ws, "0.0.0.0", PORTA_WS)
 
     print("=======================================================================")
-    print(" 🚀 SERVIDOR LITERALMENTE 2.0 ONLINE (SEMANA 1 - SENSOR HC-SR04)")
+    print(" 🚀 SERVIDOR LITERALMENTE 2.0 ONLINE (SEMANA 2 - HC-SR04 + PONTUAÇÃO) ")
     print("=======================================================================")
     print(f" 🌐 Abra no seu navegador: http://localhost:{PORTA_HTTP}/web/index.html")
     print(f" 🔌 WebSocket escutando em: ws://localhost:{PORTA_WS}")

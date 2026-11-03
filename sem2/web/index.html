@@ -26,7 +26,7 @@
         </div>
         <div class="sensor-hud__right">
             <div class="sensor-bar-label">
-                <span>Proximidade (sem alteração da pontuação)</span>
+                <span>Confiança (RF2) · Pontos: <strong id="hud-score-value">0 pts</strong></span>
                 <span id="hud-phase-indicator">Fase 1/7</span>
             </div>
             <div class="sensor-bar-track">
@@ -62,37 +62,60 @@
 
     <!-- TELA DE PERGUNTA -->
     <section id="screen-question" class="screen">
-        <div class="container layout-container">
-            <div class="video-container glass g-border g-border-always">
-                <video id="question-video" src="" autoplay playsinline></video>
+        <div class="container layout-container question-with-rpg-bar">
+            <div class="question-main-col">
+                <div class="video-container glass g-border g-border-always">
+                    <video id="question-video" src="" autoplay playsinline></video>
+                </div>
+
+                <div class="question-header-row">
+                    <h2 class="question-title" id="question-title-text">O que a pessoa quis dizer?</h2>
+                    <div class="phase-distance-pill glass" id="phase-distance-pill">
+                        <span>📏 Distância da resposta:</span>
+                        <strong id="phase-distance-text">-- cm</strong>
+                    </div>
+                </div>
+
+                <div class="options-grid">
+                    <div class="option-card opt-red glass" data-opt="1">
+                        <div class="option-key">1</div>
+                        <div class="option-text" id="opt-text-1">Alternativa 1</div>
+                    </div>
+                    <div class="option-card opt-green glass" data-opt="2">
+                        <div class="option-key">2</div>
+                        <div class="option-text" id="opt-text-2">Alternativa 2</div>
+                    </div>
+                    <div class="option-card opt-yellow glass" data-opt="3">
+                        <div class="option-key">3</div>
+                        <div class="option-text" id="opt-text-3">Alternativa 3</div>
+                    </div>
+                    <div class="option-card opt-blue glass" data-opt="4">
+                        <div class="option-key">4</div>
+                        <div class="option-text" id="opt-text-4">Alternativa 4</div>
+                    </div>
+                </div>
             </div>
 
-            <div class="question-header-row">
-                <h2 class="question-title" id="question-title-text">O que a pessoa quis dizer?</h2>
-                <div class="phase-distance-pill glass" id="phase-distance-pill">
-                    <span>📏 Distância da resposta:</span>
-                    <strong id="phase-distance-text">-- cm</strong>
+            <!-- BARRA DE PONTUAÇÃO VERTICAL ESTILO RPG (Figura 4 / RF3 do PDF) -->
+            <aside class="rpg-vertical-widget glass g-border g-border-always" aria-label="Barra de Pontuação RPG">
+                <div class="rpg-vertical-header">
+                    <span class="rpg-lvl-badge" id="rpg-level-badge">NV. 1</span>
+                    <span class="rpg-xp-label">BARRA DE<br>PONTUAÇÃO</span>
                 </div>
-            </div>
-
-            <div class="options-grid">
-                <div class="option-card opt-red glass" data-opt="1">
-                    <div class="option-key">1</div>
-                    <div class="option-text" id="opt-text-1">Alternativa 1</div>
+                <div class="rpg-vertical-track" role="progressbar" aria-valuemin="0" aria-valuemax="140" aria-valuenow="0" id="rpg-vertical-progressbar">
+                    <div class="rpg-vertical-tick" style="bottom: 25%;" title="35 pts (Nv. 2)"></div>
+                    <div class="rpg-vertical-tick" style="bottom: 50%;" title="70 pts (Nv. 3)"></div>
+                    <div class="rpg-vertical-tick" style="bottom: 75%;" title="105 pts (Nv. 4)"></div>
+                    <div class="rpg-vertical-fill" id="rpg-vertical-fill" style="height: 0%;">
+                        <div class="rpg-vertical-glow"></div>
+                    </div>
                 </div>
-                <div class="option-card opt-green glass" data-opt="2">
-                    <div class="option-key">2</div>
-                    <div class="option-text" id="opt-text-2">Alternativa 2</div>
+                <div class="rpg-vertical-footer">
+                    <strong class="rpg-score-num" id="rpg-vertical-score">0</strong>
+                    <span class="rpg-score-max">/ 140 XP</span>
+                    <span class="rpg-mult-pill" id="rpg-vertical-mult">1.0x</span>
                 </div>
-                <div class="option-card opt-yellow glass" data-opt="3">
-                    <div class="option-key">3</div>
-                    <div class="option-text" id="opt-text-3">Alternativa 3</div>
-                </div>
-                <div class="option-card opt-blue glass" data-opt="4">
-                    <div class="option-key">4</div>
-                    <div class="option-text" id="opt-text-4">Alternativa 4</div>
-                </div>
-            </div>
+            </aside>
         </div>
     </section>
 
@@ -105,7 +128,29 @@
 
             <h1 id="feedback-title" class="feedback-title">Feedback</h1>
             <p class="feedback-sub" id="feedback-distance-info">📏 Distância registrada na jogada: -- cm</p>
-            <p class="feedback-sub" style="margin-top: 10px; opacity: 0.75;">Aperte para avançar para a próxima fase (P)...</p>
+
+            <!-- ATUADOR DIGITAL GAMIFICADO: BARRA DE PONTUAÇÃO ANIMADA (RF3 / Figura 2) -->
+            <div class="rpg-feedback-box glass" id="rpg-feedback-box">
+                <div class="rpg-feedback-top">
+                    <div class="rpg-feedback-left">
+                        <span class="rpg-lvl-badge" id="feedback-rpg-level">NV. 1</span>
+                        <span class="rpg-feedback-title">Barra de Pontuação (XP / Confiança)</span>
+                    </div>
+                    <div class="rpg-feedback-gain" id="feedback-rpg-gain">+0 XP</div>
+                </div>
+                <div class="rpg-horizontal-track">
+                    <div class="rpg-horizontal-tick" style="left: 25%;"></div>
+                    <div class="rpg-horizontal-tick" style="left: 50%;"></div>
+                    <div class="rpg-horizontal-tick" style="left: 75%;"></div>
+                    <div class="rpg-horizontal-fill" id="feedback-rpg-fill" style="width: 0%;"></div>
+                </div>
+                <div class="rpg-feedback-bottom">
+                    <span id="feedback-rpg-confidence-label">Aguardando leitura do sensor...</span>
+                    <strong id="feedback-rpg-total-label">0 / 140 XP (0%)</strong>
+                </div>
+            </div>
+
+            <p class="feedback-sub" style="margin-top: 14px; opacity: 0.75;">Aperte para avançar para a próxima fase (P)...</p>
         </div>
     </section>
 
@@ -120,12 +165,37 @@
 
             <div class="stats-grid">
                 <div class="metric glass metric-box">
+                    <div class="metric__value text-gradient" id="final-score">0</div>
+                    <div class="metric__label">Pontuação Ponderada (RF2)</div>
+                </div>
+                <div class="metric glass metric-box">
                     <div class="metric__value text-gradient" id="final-correct">0</div>
                     <div class="metric__label">Acertos Totais</div>
                 </div>
                 <div class="metric glass metric-box">
                     <div class="metric__value text-gradient-h" id="final-total">0</div>
                     <div class="metric__label">Jogadas Totais</div>
+                </div>
+            </div>
+
+            <!-- BARRA DE PONTUAÇÃO FINAL (Figura 2: PC_exibir_resumo_e_barra_final) -->
+            <div class="rpg-feedback-box glass" style="margin-bottom: 24px;">
+                <div class="rpg-feedback-top">
+                    <div class="rpg-feedback-left">
+                        <span class="rpg-lvl-badge" id="end-rpg-level">NV. 1</span>
+                        <span class="rpg-feedback-title">Nível Final da Barra de Pontuação</span>
+                    </div>
+                    <div class="rpg-feedback-gain" id="end-rpg-rank">Iniciante</div>
+                </div>
+                <div class="rpg-horizontal-track">
+                    <div class="rpg-horizontal-tick" style="left: 25%;"></div>
+                    <div class="rpg-horizontal-tick" style="left: 50%;"></div>
+                    <div class="rpg-horizontal-tick" style="left: 75%;"></div>
+                    <div class="rpg-horizontal-fill" id="end-rpg-fill" style="width: 0%;"></div>
+                </div>
+                <div class="rpg-feedback-bottom">
+                    <span>Pontuação Ponderada por Confiança (RF2 + RF3)</span>
+                    <strong id="end-rpg-total-label">0 / 140 XP (0%)</strong>
                 </div>
             </div>
 
