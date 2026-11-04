@@ -7,7 +7,7 @@ Recursos:
 1. Servidor HTTP integrado na porta 8000 (serve a interface web/ e os videos em assets/)
    -> Acesse: http://localhost:8000/web/index.html
 2. Servidor WebSocket RFC 6455 integrado na porta 8765 (sem precisar de pip install websockets!)
-3. Leitura Serial Inteligente (115200 baud, 7N2):
+3. Leitura Serial Inteligente (115200 baud, 8N1):
    - Separa eventos de 1 caractere ('S', '1', '0', 'P', 'F', 'R') do pacote 'Dxxx\\n' do sensor HC-SR04.
    - Evita que os digitos '0' e '1' dentro de 'D015' sejam interpretados como Erro ou Acerto!
    - Calcula o peso de confianca (RF2 - Figura 10: <30cm -> 2.0x, <60cm -> 1.5x, >=60cm -> 1.0x)
@@ -295,7 +295,7 @@ async def loop_leitura_serial(fpga):
         try:
             if fpga.in_waiting > 0:
                 raw = fpga.read(fpga.in_waiting)
-                # O transmissor FPGA utiliza 7N2; mascara defensiva dos dados ASCII.
+                # UART 8N1; os eventos e digitos usam somente ASCII de 7 bits.
                 texto = "".join(chr(b & 0x7F) for b in raw)
                 await processar_fluxo_caracteres(texto)
         except Exception as e:
@@ -403,8 +403,8 @@ async def main():
     fpga = None
     if not modo_mock and serial is not None:
         try:
-            fpga = serial.Serial(porta_serial, BAUD_RATE, bytesize=serial.SEVENBITS,
-                                 parity=serial.PARITY_NONE, stopbits=serial.STOPBITS_TWO,
+            fpga = serial.Serial(porta_serial, BAUD_RATE, bytesize=serial.EIGHTBITS,
+                                 parity=serial.PARITY_NONE, stopbits=serial.STOPBITS_ONE,
                                  timeout=0.05)
             print(f"✅ Conectado à FPGA na porta {porta_serial} ({BAUD_RATE} baud)")
         except Exception as e:

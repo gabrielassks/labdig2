@@ -2,9 +2,9 @@
  * Arquivo   : tx_serial_7N2_fd.v
  *--------------------------------------------------------------
  * Descricao : fluxo de dados do circuito base de transmissao 
- *             serial assincrona (7N2) 
+ *             serial assincrona (8N1; nome legado 7N2)
  *             ==> contem deslocador com 11 bits e contador
- *                 modulo 12
+ *                 modulo 11 (repouso + start + 8 dados + stop)
  * 
  *--------------------------------------------------------------
  * Revisoes  :

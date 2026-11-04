@@ -2,8 +2,9 @@
  * Arquivo   : tx_serial_7N2.v
  *--------------------------------------------------------------
  * Descricao : circuito base de transmissao serial assincrona 
- *             ==> comunicacao serial de 7 bits de dados, 
- *                 sem partidade, 2 stop bits e 9600 bauds
+ *             ==> comunicacao serial de 8 bits de dados,
+ *                 sem paridade, 1 stop bit e 115200 bauds @ 50 MHz
+ *                 (nome do modulo mantido por compatibilidade)
  * 
  * entradas : partida, dados_ascii
  * saidas   : saida_serial, pronto
@@ -77,8 +78,7 @@ module tx_serial_7N2 (
     );
 
     // gerador de tick
-    // fator de divisao para 9600 bauds (5208=50M/9600) 13 bits
-    // fator de divisao para 115.200 bauds (434=50M/115200) 9 bits
+    // fator de divisao para 115200 bauds (434=50M/115200) 9 bits
     contador_m #(
         .M(434),      // 115200 bauds (era 5208) 
         .N(9)         // (era 13)
