@@ -1,7 +1,7 @@
 // Compartilha um UNICO transmissor 8N1 entre UC antiga e quadro de distancia.
 // Preserva os caracteres S,1,0,P,F,R da versao 1.0.
-// Depois de '1' ou '0' envia D + 3 digitos BCD + LF: ex. 1D025\n
-// O receptor PC precisa ignorar/interpretar Dxxx\n; UART 115200, 8N1.
+// Depois de '1' ou '0' envia D + 3 digitos BCD + CR + LF: ex. 1D025\r\n
+// CR+LF evita a escadinha em terminais. UART 115200, 8N1.
 module uart_jogo_distancia (
     input clock, input reset,
     input evento_jogo,
@@ -68,14 +68,15 @@ module uart_jogo_distancia (
                     estado <= AGUARDA_PRONTO;
                 end
                 AGUARDA_PRONTO: if (pronto_tx) begin
-                    if (anexa_distancia && indice < 5) begin
+                    if (anexa_distancia && indice < 6) begin
                         indice <= indice + 1'b1;
                         case (indice)
                             0: dado_tx <= 7'h44; // D
                             1: dado_tx <= digito_ascii(distancia_salva[11:8]);
                             2: dado_tx <= digito_ascii(distancia_salva[7:4]);
                             3: dado_tx <= digito_ascii(distancia_salva[3:0]);
-                            4: dado_tx <= 7'h0A; // LF
+                            4: dado_tx <= 7'h0D; // CR: retorna a primeira coluna
+                            5: dado_tx <= 7'h0A; // LF: avanca uma linha
                         endcase
                         partida_tx <= 1;
                         estado <= AGUARDA_PRONTO;

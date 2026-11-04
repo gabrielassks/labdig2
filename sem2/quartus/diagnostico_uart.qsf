@@ -1,0 +1,19 @@
+set_global_assignment -name FAMILY "Cyclone V"
+set_global_assignment -name DEVICE 5CEBA4F23C7
+set_global_assignment -name TOP_LEVEL_ENTITY diagnostico_uart
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files_diagnostico
+set_global_assignment -name SDC_FILE clock_50mhz.sdc
+set_location_assignment PIN_M9 -to clock
+set_location_assignment PIN_T18 -to UART_TX
+set_location_assignment PIN_AA2 -to led_atividade
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to clock
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to UART_TX
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to led_atividade
+set_global_assignment -name VERILOG_FILE ../verilogs/diagnostico_uart.v
+set_global_assignment -name VERILOG_FILE ../verilogs/tx_serial_8N1.v
+set_global_assignment -name VERILOG_FILE ../verilogs/tx_serial_8N1_fd.v
+set_global_assignment -name VERILOG_FILE ../verilogs/tx_serial_uc.v
+set_global_assignment -name VERILOG_FILE ../verilogs/contador_m.v
+set_global_assignment -name VERILOG_FILE ../verilogs/deslocador_n.v
+set_global_assignment -name VERILOG_FILE ../verilogs/edge_detector.v
+set_global_assignment -name VERILOG_FILE ../verilogs/hexa7seg.v

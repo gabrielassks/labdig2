@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 
 // Teste isolado do transmissor UART e do empacotador do SEM2.
-// Espera a sequencia S, 1D015\n e P no formato 115200 baud, 8N1.
+// Espera a sequencia S, 1D015\r\n e P no formato 115200 baud, 8N1.
 module teste_serial_uart_tb;
 
     localparam integer PERIODO_BIT_NS = 434 * 20;
@@ -84,12 +84,13 @@ module teste_serial_uart_tb;
         conferir_byte(8'h53);
         aguardar_ocioso();
 
-        emitir_evento(7'h31, 12'h015); // 1D015\n: acerto + distancia
+        emitir_evento(7'h31, 12'h015); // 1D015\r\n: acerto + distancia
         conferir_byte(8'h31);
         conferir_byte(8'h44);
         conferir_byte(8'h30);
         conferir_byte(8'h31);
         conferir_byte(8'h35);
+        conferir_byte(8'h0D);
         conferir_byte(8'h0A);
         aguardar_ocioso();
 
