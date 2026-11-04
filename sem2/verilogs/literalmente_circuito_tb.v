@@ -61,9 +61,9 @@ module literalmente_circuito_tb;
     initial clock = 1'b0;
     always #10 clock = ~clock;
 
-    // Receptor UART de testbench (115200 baud, 7N2 -> 434 clocks = 8680 ns por bit)
+    // Receptor UART de testbench (115200 baud, 8N1 -> 434 clocks = 8680 ns por bit)
     localparam BIT_PERIOD = 434 * 20;
-    reg [6:0] rx_char;
+    reg [7:0] rx_char;
     integer   bit_idx;
     reg [8*8-1:0] ultimo_quadro_uart;
 
@@ -71,13 +71,15 @@ module literalmente_circuito_tb;
         #(BIT_PERIOD / 2);
         if (UART_TX == 1'b0) begin
             #(BIT_PERIOD);
-            for (bit_idx = 0; bit_idx < 7; bit_idx = bit_idx + 1) begin
+            for (bit_idx = 0; bit_idx < 8; bit_idx = bit_idx + 1) begin
                 rx_char[bit_idx] = UART_TX;
                 #(BIT_PERIOD);
             end
-            // Aguarda os 2 stop bits (7N2)
+            // Verifica o stop bit unico (8N1)
             #(BIT_PERIOD);
-            if (rx_char == 7'h0A)
+            if (UART_TX !== 1'b1)
+                $display("   [UART RX @ %0t ns] Erro: stop bit invalido", $time);
+            if (rx_char == 8'h0A)
                 $display("   [UART RX @ %0t ns] Recebido: 'LF' (0x0A) -> Fim do quadro de distancia", $time);
             else
                 $display("   [UART RX @ %0t ns] Recebido: '%c' (0x%02h)", $time, rx_char, rx_char);

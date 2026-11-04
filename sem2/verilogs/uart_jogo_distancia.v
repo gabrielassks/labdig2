@@ -30,7 +30,7 @@ module uart_jogo_distancia (
             digito_ascii = (digito <= 9) ? (7'h30 + digito) : 7'h3F;
         end
     endfunction
-    tx_serial_7N2 TX (
+    tx_serial_8N1 TX (
         .clock(clock), .reset(reset), .partida(partida_tx),
         .dados_ascii(dado_tx), .saida_serial(serial_tx),
         .pronto(pronto_tx), .db_clock(), .db_tick(),

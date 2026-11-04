@@ -1,6 +1,6 @@
 # Teste isolado da comunicacao serial do SEM2
 
-O SEM2 transmite pela UART em **115200 baud, 8N1**. O nome `tx_serial_7N2` continua no codigo por compatibilidade, mas o quadro enviado pelo transmissor e 8N1.
+O SEM2 transmite pela UART em **115200 baud, 8N1**. Os nomes dos modulos e arquivos do transmissor correspondem a esse formato.
 
 O protocolo emitido pela FPGA usa eventos de um caractere (`S`, `1`, `0`, `P`, `F`, `R`). Quando ha resposta, a FPGA envia tambem a distancia, por exemplo `1D015\n`.
 

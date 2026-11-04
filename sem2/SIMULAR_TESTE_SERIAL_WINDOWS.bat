@@ -10,8 +10,8 @@ set "SAIDA=%TEMP%\sem2_uart_%RANDOM%_%RANDOM%.vvp"
 iverilog -g2012 -o "%SAIDA%" ^
     verilogs\teste_serial_uart_tb.v ^
     verilogs\uart_jogo_distancia.v ^
-    verilogs\tx_serial_7N2.v ^
-    verilogs\tx_serial_7N2_fd.v ^
+    verilogs\tx_serial_8N1.v ^
+    verilogs\tx_serial_8N1_fd.v ^
     verilogs\tx_serial_uc.v ^
     verilogs\contador_m.v ^
     verilogs\deslocador_n.v ^

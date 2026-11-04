@@ -1,10 +1,9 @@
 /* -------------------------------------------------------------
- * Arquivo   : tx_serial_7N2.v
+ * Arquivo   : tx_serial_8N1.v
  *--------------------------------------------------------------
  * Descricao : circuito base de transmissao serial assincrona 
  *             ==> comunicacao serial de 8 bits de dados,
  *                 sem paridade, 1 stop bit e 115200 bauds @ 50 MHz
- *                 (nome do modulo mantido por compatibilidade)
  * 
  * entradas : partida, dados_ascii
  * saidas   : saida_serial, pronto
@@ -18,7 +17,7 @@
  *--------------------------------------------------------------
  */
  
-module tx_serial_7N2 (
+module tx_serial_8N1 (
     input        clock           ,
     input        reset           ,
     input        partida         , // entradas
@@ -49,7 +48,7 @@ module tx_serial_7N2 (
     assign s_partida = partida;
 	 
     // fluxo de dados
-    tx_serial_7N2_fd U1_FD (
+    tx_serial_8N1_fd U1_FD (
         .clock        ( clock             ),
         .reset        ( s_reset           ),
         .zera         ( s_zera            ),
