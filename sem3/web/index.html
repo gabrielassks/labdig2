@@ -53,7 +53,52 @@
             <div class="hero__badge">
                 <div class="glow-dot"></div>
                 <span class="hero__badge-new">PRESS START</span>
-                Aperte KEY (FPGA), 1..4 ou use o Simulador abaixo para iniciar
+                Aperte qualquer botão para iniciar
+            </div>
+        </div>
+    </section>
+
+    <!-- TELA DE SELEÇÃO DE MODO -->
+    <section id="screen-mode" class="screen">
+        <div class="orb orb--1"></div>
+        <div class="orb orb--2"></div>
+
+        <div class="mode-panel glass noise-glass">
+            <div class="hero__badge">
+                <div class="glow-dot"></div>
+                <span class="hero__badge-new">SELEÇÃO DE MODO</span>
+                Escolha o modo com o botão de modo
+            </div>
+
+            <h1 class="mode-title">Escolha como deseja jogar</h1>
+            <p class="mode-subtitle">Use o botão de modo para alternar e aperte qualquer botão de alternativa para começar</p>
+
+            <div class="mode-cards-grid">
+                <div class="mode-card glass g-border selected" id="mode-card-foto" data-mode="FOTO">
+                    <div class="mode-card__top">
+                        <span class="mode-card__icon" aria-hidden="true">🖼️</span>
+                        <span class="mode-card__status" id="mode-status-foto">SELECIONADO</span>
+                    </div>
+                    <h2 class="mode-card__title text-gradient">Modo Decifrador de Indiretas</h2>
+                    <p class="mode-card__desc">Contexto visual e regras sociais sem áudio. Interprete pedidos indiretos, expressões e sinais corporais.</p>
+                    <div class="mode-card__meta">7 Fases · Mídia Estática</div>
+                </div>
+
+                <div class="mode-card glass g-border" id="mode-card-video" data-mode="VIDEO">
+                    <div class="mode-card__top">
+                        <span class="mode-card__icon" aria-hidden="true">🎬</span>
+                        <span class="mode-card__status" id="mode-status-video">DISPONÍVEL</span>
+                    </div>
+                    <h2 class="mode-card__title text-gradient">Modo Detetive Vocal</h2>
+                    <p class="mode-card__desc">Vídeos com voz e entonação em loop. Identifique a intenção real pela prosódia em 4 alternativas.</p>
+                    <div class="mode-card__meta">7 Fases · Vídeo + Áudio</div>
+                </div>
+            </div>
+
+            <div class="mode-footer-hint">
+                <span>Alternar modo: <span class="option-key mode-key-inline">MODO</span></span>
+                <span class="mode-footer-sep">·</span>
+                <span>Confirmar e jogar: <span class="option-key mode-key-inline">1</span> <span class="option-key mode-key-inline">2</span> <span class="option-key mode-key-inline">3</span> <span class="option-key mode-key-inline">4</span></span>
             </div>
         </div>
     </section>
@@ -66,32 +111,35 @@
             <div class="question-main-col">
                 <div class="video-container glass g-border g-border-always">
                     <video id="question-video" src="" autoplay playsinline></video>
+                    <img id="question-image" src="" alt="Imagem da questão" style="display: none;">
                 </div>
 
-                <div class="question-header-row">
-                    <h2 class="question-title" id="question-title-text">O que a pessoa quis dizer?</h2>
-                    <div class="phase-distance-pill glass" id="phase-distance-pill">
-                        <span>📏 Distância da resposta:</span>
-                        <strong id="phase-distance-text">-- cm</strong>
+                <div class="question-options-panel">
+                    <div class="question-header-row">
+                        <h2 class="question-title" id="question-title-text">O que a pessoa quis dizer?</h2>
+                        <div class="phase-distance-pill glass" id="phase-distance-pill">
+                            <span>📏 Distância da resposta:</span>
+                            <strong id="phase-distance-text">-- cm</strong>
+                        </div>
                     </div>
-                </div>
 
-                <div class="options-grid">
-                    <div class="option-card opt-red glass" data-opt="1">
-                        <div class="option-key">1</div>
-                        <div class="option-text" id="opt-text-1">Alternativa 1</div>
-                    </div>
-                    <div class="option-card opt-green glass" data-opt="2">
-                        <div class="option-key">2</div>
-                        <div class="option-text" id="opt-text-2">Alternativa 2</div>
-                    </div>
-                    <div class="option-card opt-yellow glass" data-opt="3">
-                        <div class="option-key">3</div>
-                        <div class="option-text" id="opt-text-3">Alternativa 3</div>
-                    </div>
-                    <div class="option-card opt-blue glass" data-opt="4">
-                        <div class="option-key">4</div>
-                        <div class="option-text" id="opt-text-4">Alternativa 4</div>
+                    <div class="options-grid">
+                        <div class="option-card opt-red glass" data-opt="1">
+                            <div class="option-key">1</div>
+                            <div class="option-text" id="opt-text-1">Alternativa 1</div>
+                        </div>
+                        <div class="option-card opt-green glass" data-opt="2">
+                            <div class="option-key">2</div>
+                            <div class="option-text" id="opt-text-2">Alternativa 2</div>
+                        </div>
+                        <div class="option-card opt-yellow glass" data-opt="3">
+                            <div class="option-key">3</div>
+                            <div class="option-text" id="opt-text-3">Alternativa 3</div>
+                        </div>
+                        <div class="option-card opt-blue glass" data-opt="4">
+                            <div class="option-key">4</div>
+                            <div class="option-text" id="opt-text-4">Alternativa 4</div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -208,7 +256,7 @@
             </div>
 
             <div class="end-action">
-                Aperte <span class="option-key">R</span> para jogar novamente.
+                Aperte qualquer botão para jogar novamente
             </div>
         </div>
     </section>
@@ -217,7 +265,7 @@
     <aside id="mock-panel" class="mock-panel glass">
         <div class="mock-panel__header">
             <span>🧪 Simulador UART (FPGA + HC-SR04)</span>
-            <button id="mock-toggle-btn" class="mock-btn-mini" title="Minimizar/Expandir (Tecla M)">−</button>
+            <button id="mock-toggle-btn" class="mock-btn-mini" title="Minimizar/Expandir">−</button>
         </div>
         <div class="mock-panel__body" id="mock-panel-body">
             <div class="mock-row">
@@ -231,7 +279,9 @@
                 <button class="mock-chip" data-dist="999">Timeout (D999)</button>
             </div>
             <div class="mock-actions">
-                <button class="mock-btn" id="btn-mock-start" title="Envia 'S'">▶ Iniciar (S)</button>
+                <button class="mock-btn" id="btn-mock-mode-screen" title="Envia 'M' (Abre seleção de modo com Fotos)">🖼️ Tela Modo (M)</button>
+                <button class="mock-btn" id="btn-mock-mode-toggle" title="Alterna entre 'M' (Fotos) e 'V' (Vídeos)">🔀 Alternar Modo</button>
+                <button class="mock-btn" id="btn-mock-start" title="Envia 'S' (Inicia partida no modo escolhido)">▶ Iniciar (S)</button>
                 <button class="mock-btn mock-btn--dist" id="btn-mock-dist" title="Envia apenas Dxxx">📡 Enviar Distância</button>
                 <button class="mock-btn mock-btn--ok" id="btn-mock-hit" title="Envia '1Dxxx'">✅ Acerto + Dist</button>
                 <button class="mock-btn mock-btn--err" id="btn-mock-err" title="Envia '0Dxxx'">❌ Erro + Dist</button>

@@ -5,15 +5,21 @@ console.log("🚀 LiteralMente 2.0 (Semana 2) carregado!");
 
 const screens = {
     start: document.getElementById('screen-start'),
+    mode: document.getElementById('screen-mode'),
     question: document.getElementById('screen-question'),
     feedback: document.getElementById('screen-feedback'),
     end: document.getElementById('screen-end')
 };
 
 const videoPlayer = document.getElementById('question-video');
+const imagePlayer = document.getElementById('question-image');
 
 // Variáveis de Estado Global
+let dbQuestionsVideo = [];
+let dbQuestionsFoto = [];
 let dbQuestions = [];
+let modoSelecionado = 'FOTO'; // 'FOTO' (padrão inicial) ou 'VIDEO'
+let modoTravado = false;      // Trava o modo enquanto uma partida está em andamento
 let currentQuestionIndex = 0;
 let correctAnswersCount = 0;
 let totalPlaysCount = 0;
@@ -32,8 +38,8 @@ let recebendoDistanciaDaRodada = false;
 let ultimoResultadoRodada = null; // true (acerto), false (erro), ou null
 let pontuacaoRodadaContabilizada = false;
 
-// Fallback CSV (Caso fetch local falhe por causa de CORS)
-const fallbackCSV = `id_fase,entonacao,caminho_video,alt_1,alt_2,alt_3,alt_4,gabarito
+// Fallback CSV - Modo Vídeos (Caso fetch local falhe por causa de CORS)
+const fallbackCSVVideo = `id_fase,entonacao,caminho_video,alt_1,alt_2,alt_3,alt_4,gabarito
 1,Ênfase em 'I' (Eu),vid-1/vid-1.mp4,Fui eu quem disse,Outra pessoa disse isso,Ninguém disse nada,Eu esqueci o que disse,2
 2,Ênfase em 'Never' (Nunca),vid-2/vid-2.mp4,Eu disse isso ontem,Eu disse baixinho,Eu absolutamente não disse isso,Eu talvez tenha dito,3
 3,Ênfase em 'Said' (Disse),vid-3/vid-3.mp4,Eu escrevi ou dei a entender,Eu falei isso gritando,Eu disse para todo mundo,Ela escutou errado,1
@@ -42,31 +48,75 @@ const fallbackCSV = `id_fase,entonacao,caminho_video,alt_1,alt_2,alt_3,alt_4,gab
 6,Ênfase em 'My' (Meu),vid-6/vid-6.mp4,Ela roubou o meu dinheiro,O dinheiro era de outra pessoa,O dinheiro era de mentira,Eu dei o dinheiro para ela,2
 7,Ênfase em 'Money' (Dinheiro),vid-7/vid-7.mp4,Ela pegou outra coisa que não era dinheiro,Ela roubou exatamente o dinheiro,Ela não pegou nada meu,Ela rasgou o dinheiro,1`;
 
+// Fallback CSV - Modo Decifrador de Indiretas (Caso fetch local falhe por causa de CORS)
+const fallbackCSVFoto = `id_fase,entonacao,caminho_video,alt_1,alt_2,alt_3,alt_4,gabarito
+1,"O que a pessoa realmente espera ao dizer isso?",,"Apenas informar a temperatura exata da sala como curiosidade científica.","Avisar que vai começar a nevar lá fora.","Reclamar que não gosta de estudar com você.","Pedir indiretamente para fechar a janela ou pegar um agasalho.",4
+2,"No contexto escolar ou de trabalho, o que significa 'seria interessante revisar'?",,"É apenas uma ideia solta e opcional; o texto já está perfeito.","O professor achou o parágrafo tão curioso que quer ler de novo.","É um pedido direto de correção; há um erro ali que precisa ser refeito.","O trabalho foi cancelado e não precisa mais ser entregue.",3
+3,"Qual é a função social dessa pergunta nesse exato momento?",,"É um convite para abrir um novo debate longo de meia hora sobre cada detalhe.","É uma fórmula para encerrar a conversa rápido, esperando apenas um 'sim' para todos saírem.","O líder esqueceu o que acabou de falar e precisa que alguém repita tudo.","Ele está fazendo uma prova oral valendo nota com o grupo.",2
+4,"Por que as pessoas usam a frase 'não precisa, imagina' em datas especiais?",,"Porque é proibido por lei receber presentes ou parabéns no aniversário.","Porque a pessoa odeia ganhar coisas boas dos amigos.","É uma ordem severa para você ir embora imediatamente.","É uma regra social de modéstia para não parecer interesseiro, mas um gesto ou lembrança ainda deixará a pessoa feliz.",4
+5,"O que a expressão figurada 'quebrar o galho' significa nessa conversa?",,"Ir até o jardim da escola e arrancar um pedaço de árvore.","Fazer um favor e ajudar a resolver um problema improvisado (emprestar a calculadora).","Estragar o material escolar do colega de propósito.","Desistir de assistir à aula de matemática.",2
+6,"Olhando para o corpo da pessoa e a situação, o que essa frase indica?",,"Que ela está super animada e concorda 100% com a sua escolha.","Que ela não tem opinião nenhuma e adorou ser ignorada.","Que ela tem uma preferência e ficou chateada; vale parar e perguntar a opinião dela de forma direta.","Que ela acabou de perder a memória sobre o que estavam conversando.",3
+7,"Segundo a boa comunicação direta, qual é a melhor pergunta-'atalho' para evitar mal-entendidos nessa hora?",,"'Sinto muito por isso. Você quer que eu te ajude a pensar numa solução prática ou quer só desabafar?'","Ficar em silêncio absoluto e sair andando sem falar nada para não incomodar.","Fingir que entendeu tudo fazendo caras e bocas até ficar exausto.","Dizer que ele está errado em se sentir cansado porque o dia tem 24 horas para todo mundo.",1`;
+
+function splitCSVLine(line) {
+    const result = [];
+    let current = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+            if (inQuotes && line[i + 1] === '"') {
+                current += '"';
+                i++;
+            } else {
+                inQuotes = !inQuotes;
+            }
+        } else if (ch === ',' && !inQuotes) {
+            result.push(current.trim());
+            current = '';
+        } else {
+            current += ch;
+        }
+    }
+    result.push(current.trim());
+    return result;
+}
+
 function parseCSV(csvText) {
-    const lines = csvText.trim().split('\n');
-    const headers = lines[0].split(',').map(h => h.trim());
+    const lines = csvText.trim().split(/\r?\n/);
+    const headers = splitCSVLine(lines[0]);
     return lines.slice(1).map(line => {
-        const values = line.split(',');
+        const values = splitCSVLine(line);
         const obj = {};
         headers.forEach((header, i) => {
-            obj[header] = values[i] ? values[i].trim() : '';
+            obj[header] = values[i] !== undefined ? values[i] : '';
         });
-        obj.id_fase = parseInt(obj.id_fase);
-        obj.gabarito = parseInt(obj.gabarito);
+        obj.id_fase = parseInt(obj.id_fase, 10);
+        obj.gabarito = parseInt(obj.gabarito, 10);
         return obj;
     });
 }
 
 async function initDatabase() {
     try {
-        const response = await fetch('../assets/database/index.csv');
-        if (!response.ok) throw new Error('Não foi possível ler o CSV local.');
-        const csvText = await response.text();
-        dbQuestions = parseCSV(csvText);
+        const responseVideo = await fetch('../assets/database/index.csv');
+        if (!responseVideo.ok) throw new Error('Não foi possível ler o CSV de vídeos.');
+        dbQuestionsVideo = parseCSV(await responseVideo.text());
     } catch (e) {
-        console.warn("Fetch bloqueado. Usando modo standalone offline via string interna.", e);
-        dbQuestions = parseCSV(fallbackCSV);
+        console.warn("Fetch de vídeos bloqueado. Usando fallback interno.", e);
+        dbQuestionsVideo = parseCSV(fallbackCSVVideo);
     }
+
+    try {
+        const responseFoto = await fetch('../assets/database/index_fotos.csv');
+        if (!responseFoto.ok) throw new Error('Não foi possível ler o CSV de fotos.');
+        dbQuestionsFoto = parseCSV(await responseFoto.text());
+    } catch (e) {
+        console.warn("Fetch de fotos bloqueado. Usando fallback interno.", e);
+        dbQuestionsFoto = parseCSV(fallbackCSVFoto);
+    }
+
+    dbQuestions = modoSelecionado === 'VIDEO' ? dbQuestionsVideo : dbQuestionsFoto;
 }
 
 function transitionTo(screenName) {
@@ -283,7 +333,60 @@ function registrarRecebimentoDistancia(codigoD) {
     consolidarPontuacaoDaRodada();
 }
 
+function atualizarUISelecaoModo() {
+    const cardFoto = document.getElementById('mode-card-foto');
+    const cardVideo = document.getElementById('mode-card-video');
+    const statusFoto = document.getElementById('mode-status-foto');
+    const statusVideo = document.getElementById('mode-status-video');
+
+    const isFoto = (modoSelecionado === 'FOTO');
+
+    if (cardFoto) cardFoto.classList.toggle('selected', isFoto);
+    if (cardVideo) cardVideo.classList.toggle('selected', !isFoto);
+    if (statusFoto) statusFoto.textContent = isFoto ? 'SELECIONADO' : 'DISPONÍVEL';
+    if (statusVideo) statusVideo.textContent = !isFoto ? 'SELECIONADO' : 'DISPONÍVEL';
+    screens.question?.classList.toggle('layout-video-side', !isFoto);
+}
+
+function selecionarModo(novoModo, forcar = false) {
+    if (modoTravado && !forcar) {
+        return;
+    }
+    modoSelecionado = (novoModo === 'VIDEO') ? 'VIDEO' : 'FOTO';
+    dbQuestions = (modoSelecionado === 'VIDEO') ? dbQuestionsVideo : dbQuestionsFoto;
+    atualizarUISelecaoModo();
+}
+
+function alternarModo() {
+    if (currentScreen !== 'mode' || modoTravado) {
+        return;
+    }
+    const proximoModo = (modoSelecionado === 'FOTO') ? 'VIDEO' : 'FOTO';
+    selecionarModo(proximoModo);
+}
+
+function irParaSelecaoModo(modoInicial = 'FOTO') {
+    if (videoLoopTimeout) clearTimeout(videoLoopTimeout);
+    videoPlayer.pause();
+
+    modoTravado = false;
+    currentQuestionIndex = 0;
+    correctAnswersCount = 0;
+    totalPlaysCount = 0;
+    weightedScoreTotal = 0;
+    historicoDistanciasFases = [];
+
+    selecionarModo(modoInicial, true);
+    limparDistanciaRodada();
+    atualizarIndicadorFaseHUD();
+    animarBarraDePontuacao(0, 1.0, 'Escolha o modo de jogo');
+
+    transitionTo('mode');
+}
+
 function startGame() {
+    modoTravado = true;
+    dbQuestions = (modoSelecionado === 'VIDEO') ? dbQuestionsVideo : dbQuestionsFoto;
     currentQuestionIndex = 0;
     correctAnswersCount = 0;
     totalPlaysCount = 0;
@@ -309,9 +412,42 @@ function loadQuestion(index) {
     atualizarIndicadorFaseHUD();
     limparDistanciaRodada();
     const question = dbQuestions[index];
+    const temMidia = Boolean(question.caminho_video && question.caminho_video.trim() !== '');
+    const caminhoMidia = temMidia ? `../assets/media/${question.caminho_video}` : '';
 
-    videoPlayer.src = `../assets/media/${question.caminho_video}`;
-    videoPlayer.play().catch(e => console.warn("Autoplay aguardando interação:", e));
+    if (videoLoopTimeout) clearTimeout(videoLoopTimeout);
+    videoPlayer.pause();
+
+    const titleEl = document.getElementById('question-title-text');
+    if (titleEl) {
+        titleEl.textContent = (modoSelecionado === 'FOTO' && question.entonacao)
+            ? question.entonacao
+            : 'O que a pessoa quis dizer?';
+    }
+
+    if (modoSelecionado === 'FOTO') {
+        screens.question?.classList.remove('layout-video-side');
+        videoPlayer.style.display = 'none';
+        if (imagePlayer) {
+            if (temMidia) {
+                imagePlayer.style.display = 'block';
+                imagePlayer.src = caminhoMidia;
+            } else {
+                // Deixa o quadro de mídia em branco enquanto não há foto cadastrada
+                imagePlayer.style.display = 'none';
+                imagePlayer.removeAttribute('src');
+            }
+        }
+    } else {
+        screens.question?.classList.add('layout-video-side');
+        if (imagePlayer) {
+            imagePlayer.style.display = 'none';
+            imagePlayer.removeAttribute('src');
+        }
+        videoPlayer.style.display = 'block';
+        videoPlayer.src = caminhoMidia;
+        videoPlayer.play().catch(e => console.warn("Autoplay aguardando interação:", e));
+    }
 
     document.getElementById('opt-text-1').textContent = question.alt_1;
     document.getElementById('opt-text-2').textContent = question.alt_2;
@@ -424,10 +560,13 @@ function finishGame() {
 function resetGame() {
     if (videoLoopTimeout) clearTimeout(videoLoopTimeout);
     videoPlayer.pause();
+    modoTravado = false;
+    selecionarModo('FOTO', true);
     currentQuestionIndex = 0;
     correctAnswersCount = 0;
     totalPlaysCount = 0;
     weightedScoreTotal = 0;
+    historicoDistanciasFases = [];
     limparDistanciaRodada();
     atualizarIndicadorFaseHUD();
     animarBarraDePontuacao(0, 1.0, 'Sistema reiniciado');
@@ -473,7 +612,19 @@ function tratarComandoFPGA(comando) {
         logEl.textContent = `UART RX: '${comando}' recebido`;
     }
 
-    if (comando === 'S') {
+    if (comando === 'M') {
+        if (currentScreen === 'mode') {
+            selecionarModo('FOTO');
+        } else {
+            irParaSelecaoModo('FOTO');
+        }
+    } else if (comando === 'V') {
+        if (currentScreen === 'mode') {
+            selecionarModo('VIDEO');
+        } else if (!modoTravado) {
+            irParaSelecaoModo('VIDEO');
+        }
+    } else if (comando === 'S') {
         startGame();
     } else if (comando === '1') {
         showFeedback(true);
@@ -513,17 +664,10 @@ function dispararPacoteMock(pacote) {
 document.addEventListener('keydown', (event) => {
     const key = event.key.toUpperCase();
 
-    // Tecla M minimiza/expande o painel Mock
-    if (key === 'M') {
-        const body = document.getElementById('mock-panel-body');
-        if (body) body.classList.toggle('collapsed');
-        return;
-    }
-
     if (modoHardware === 'REAL') return;
 
     if (key === 'R' && !isAnimating) {
-        resetGame();
+        dispararPacoteMock('R');
         return;
     }
 
@@ -531,8 +675,20 @@ document.addEventListener('keydown', (event) => {
 
     switch (currentScreen) {
         case 'start':
-            if (['1', '2', '3', '4', 'S', 'ENTER', ' '].includes(key)) {
-                startGame();
+            if (['1', '2', '3', '4', 'M', 'S', 'ENTER', ' '].includes(key)) {
+                event.preventDefault();
+                dispararPacoteMock('M');
+            }
+            break;
+
+        case 'mode':
+            if (['T', 'TAB', '0', 'ARROWLEFT', 'ARROWRIGHT', 'M', 'V'].includes(key)) {
+                event.preventDefault();
+                const proximoPacote = (modoSelecionado === 'FOTO') ? 'V' : 'M';
+                dispararPacoteMock(proximoPacote);
+            } else if (['1', '2', '3', '4', 'S', 'ENTER', ' '].includes(key)) {
+                event.preventDefault();
+                dispararPacoteMock('S');
             }
             break;
 
@@ -545,11 +701,16 @@ document.addEventListener('keydown', (event) => {
 
         case 'feedback':
             if (['P', '1', '2', '3', '4', 'ENTER', ' '].includes(key)) {
+                event.preventDefault();
                 avancarFase();
             }
             break;
 
         case 'end':
+            if (['1', '2', '3', '4', 'M', 'S', 'ENTER', ' '].includes(key)) {
+                event.preventDefault();
+                dispararPacoteMock('M');
+            }
             break;
     }
 });
@@ -557,13 +718,25 @@ document.addEventListener('keydown', (event) => {
 // Inicialização da página, cliques nas opções e painel Mock
 window.onload = () => {
     initDatabase();
+    atualizarUISelecaoModo();
 
     videoPlayer.addEventListener('ended', () => {
+        if (modoSelecionado !== 'VIDEO') return;
         videoLoopTimeout = setTimeout(() => {
-            if (currentScreen === 'question') {
+            if (currentScreen === 'question' && modoSelecionado === 'VIDEO') {
                 videoPlayer.play().catch(e => console.warn(e));
             }
         }, 2000);
+    });
+
+    // Permite clicar nos cards de seleção de modo quando em modo simulação/local
+    document.querySelectorAll('.mode-card').forEach(card => {
+        card.addEventListener('click', () => {
+            if (modoHardware !== 'REAL' && currentScreen === 'mode' && !isAnimating) {
+                const targetMode = card.getAttribute('data-mode');
+                dispararPacoteMock(targetMode === 'VIDEO' ? 'V' : 'M');
+            }
+        });
     });
 
     // Permite clicar nas alternativas com o mouse (útil hoje sem os botões arcade!)
@@ -627,6 +800,14 @@ window.onload = () => {
         });
     }
 
+    document.getElementById('btn-mock-mode-screen')?.addEventListener('click', () => dispararPacoteMock('M'));
+    document.getElementById('btn-mock-mode-toggle')?.addEventListener('click', () => {
+        if (currentScreen !== 'mode') {
+            dispararPacoteMock('M');
+        } else {
+            dispararPacoteMock(modoSelecionado === 'FOTO' ? 'V' : 'M');
+        }
+    });
     document.getElementById('btn-mock-start')?.addEventListener('click', () => dispararPacoteMock('S'));
     document.getElementById('btn-mock-dist')?.addEventListener('click', () => dispararPacoteMock(obterCodigoDAtual()));
     document.getElementById('btn-mock-hit')?.addEventListener('click', () => dispararPacoteMock('1' + obterCodigoDAtual()));
