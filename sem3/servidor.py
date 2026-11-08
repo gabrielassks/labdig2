@@ -45,6 +45,7 @@ MIME_TYPES = {
     ".png": "image/png",
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
     ".svg": "image/svg+xml",
     ".mp4": "video/mp4",
     ".ico": "image/x-icon",
@@ -259,8 +260,8 @@ async def processar_fluxo_caracteres(texto: str):
         if ch == "D":
             estado_dist = True
             buffer_dist = ""
-        elif ch in ("S", "1", "0", "P", "F", "R"):
-            if ch in ("S", "R"):
+        elif ch in ("M", "V", "S", "1", "0", "P", "F", "R"):
+            if ch in ("M", "V", "S", "R"):
                 rodada_atual = 1
                 pontuacao_total = 0
                 ultimo_veredito = None
@@ -270,7 +271,9 @@ async def processar_fluxo_caracteres(texto: str):
                 rodada_atual = min(rodada_atual + 1, 7)
 
             nomes = {
-                "S": "START (Início do Jogo)",
+                "M": "SELEÇÃO DE MODO (Modo Decifrador de Indiretas selecionado)",
+                "V": "SELEÇÃO DE MODO (Modo Detetive Vocal selecionado)",
+                "S": "START (Início da Partida)",
                 "1": "ACERTO (Resposta Correta)",
                 "0": "ERRO (Resposta Incorreta)",
                 "P": f"PRÓXIMA RODADA (Rodada {rodada_atual}/7)",
