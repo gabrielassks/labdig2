@@ -2,6 +2,7 @@ module literalmente_circuito (
     input        clock,
     input        reset,
     input  [3:0] botoes,
+    input        botao_modo, // Push button seletor de modo (ativo em nível baixo)
     input        sensor_echo,
     output       sensor_trigger,
     output       sensor_pronto,
@@ -14,10 +15,10 @@ module literalmente_circuito (
     output [6:0] db_gab,
     output [6:0] db_endereco,
     output [6:0] sensor_db_estado, // Segmentos do HEX5: estado decodificado da FSM HC-SR04
-	 output [3:0] leds
+    output [3:0] leds
 );
 
-    wire jogada_feita_w, acertou_w, fim_w, limpa_w, registra_w, zera_rod_w, conta_rod_w, tx_partida_w;
+    wire jogada_feita_w, pulso_modo_w, modo_jogo_w, acertou_w, fim_w, limpa_w, registra_w, zera_rod_w, conta_rod_w, tx_partida_w;
     wire [3:0] s_estado, s_jogada, s_rodada, s_gab;
     wire [7:0] s_tx_ascii;
     wire [3:0] sensor_estado_fsm; // Codigo binario de 4 bits da FSM (interno)
@@ -38,40 +39,45 @@ module literalmente_circuito (
     reg [11:0] ultima_distancia_valida;
     reg pronto_anterior;
     wire reset_sensor = reset_limpo;
-	 wire reset_limpo;
-	
+    wire reset_limpo;
+    
     datapath FD (
         .clock(clock), 
-		  .reset(reset), 
-		  .botoes_fisicos(botoes),
+        .reset(reset), 
+        .botoes_fisicos(botoes),
+        .botao_modo(botao_modo),
+        .modo_jogo(modo_jogo_w),
         .limpaR(limpa_w), 
-		  .registraR(registra_w),
+        .registraR(registra_w),
         .zera_rodada(zera_rod_w), 
-		  .conta_rodada(conta_rod_w),
+        .conta_rodada(conta_rod_w),
         .jogada_feita(jogada_feita_w), 
-		  .acertou(acertou_w), 
-		  .fim_de_jogo(fim_w),
-		  .db_jogada(s_jogada),
+        .pulso_modo(pulso_modo_w),
+        .acertou(acertou_w), 
+        .fim_de_jogo(fim_w),
+        .db_jogada(s_jogada),
         .db_rodada(s_rodada), 
-		  .db_gabarito(s_gab),
-		  .reset_limpo(reset_limpo),
-		  .db_botoes(leds)
+        .db_gabarito(s_gab),
+        .reset_limpo(reset_limpo),
+        .db_botoes(leds)
     );
 
     control_unit UC (
         .clock(clock), 
-		  .reset(reset_limpo), 
-		  .jogada_feita(jogada_feita_w),
+        .reset(reset_limpo), 
+        .jogada_feita(jogada_feita_w),
+        .pulso_modo(pulso_modo_w),
         .acertou(acertou_w), 
-		  .fim_de_jogo(fim_w), 
-		  .leds_rgb(leds_rgb),
+        .fim_de_jogo(fim_w), 
+        .leds_rgb(leds_rgb),
         .limpaR(limpa_w), 
-		  .registraR(registra_w),
+        .registraR(registra_w),
         .zera_rodada(zera_rod_w), 
-		  .conta_rodada(conta_rod_w),
+        .conta_rodada(conta_rod_w),
+        .modo_jogo(modo_jogo_w),
         .transmite_resultado(tx_partida_w), 
-		  .db_estado(s_estado),
-		  .tx_dados_ascii(s_tx_ascii)
+        .db_estado(s_estado),
+        .tx_dados_ascii(s_tx_ascii)
     );
 
     // Medicao periodica autonoma; UC do jogo permanece INALTERADA.

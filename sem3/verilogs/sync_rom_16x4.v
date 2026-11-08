@@ -18,21 +18,24 @@ module sync_rom_16x4 (clock, address, data_out);
     always @ (posedge clock)
     begin
         case (address)
-            4'b0000: data_out = 4'b0010;
-            4'b0001: data_out = 4'b0100;
-            4'b0010: data_out = 4'b0001;
-            4'b0011: data_out = 4'b1000;
-            4'b0100: data_out = 4'b0001;
-            4'b0101: data_out = 4'b0010;
-            4'b0110: data_out = 4'b0001;
-            4'b0111: data_out = 4'b0001;
-            4'b1000: data_out = 4'b0000;
-            4'b1001: data_out = 4'b0000;
-            4'b1010: data_out = 4'b0000;
-            4'b1011: data_out = 4'b0000;
-            4'b1100: data_out = 4'b0000;
-            4'b1101: data_out = 4'b0000;
-            4'b1110: data_out = 4'b0000;
+            // --- MODO 0 (address[3] = 0): MODO DECIFRADOR DE INDIRETAS (Fases 1 a 7) ---
+            4'b0000: data_out = 4'b1000; // Rodada 1 -> Alternativa D (Botão 3) [Diferente]
+            4'b0001: data_out = 4'b0100; // Rodada 2 -> Alternativa C (Botão 2) [Igual]
+            4'b0010: data_out = 4'b0010; // Rodada 3 -> Alternativa B (Botão 1) [Diferente]
+            4'b0011: data_out = 4'b1000; // Rodada 4 -> Alternativa D (Botão 3) [Igual]
+            4'b0100: data_out = 4'b0010; // Rodada 5 -> Alternativa B (Botão 1) [Diferente]
+            4'b0101: data_out = 4'b0100; // Rodada 6 -> Alternativa C (Botão 2) [Diferente]
+            4'b0110: data_out = 4'b0001; // Rodada 7 -> Alternativa A (Botão 0) [Igual]
+            4'b0111: data_out = 4'b0000;
+
+            // --- MODO 1 (address[3] = 1): MODO DETETIVE VOCAL (Fases 1 a 7) ---
+            4'b1000: data_out = 4'b0010; // Fase 1 Vídeo -> Alternativa 2 (Botão 1)
+            4'b1001: data_out = 4'b0100; // Fase 2 Vídeo -> Alternativa 3 (Botão 2)
+            4'b1010: data_out = 4'b0001; // Fase 3 Vídeo -> Alternativa 1 (Botão 0)
+            4'b1011: data_out = 4'b1000; // Fase 4 Vídeo -> Alternativa 4 (Botão 3)
+            4'b1100: data_out = 4'b0001; // Fase 5 Vídeo -> Alternativa 1 (Botão 0)
+            4'b1101: data_out = 4'b0010; // Fase 6 Vídeo -> Alternativa 2 (Botão 1)
+            4'b1110: data_out = 4'b0001; // Fase 7 Vídeo -> Alternativa 1 (Botão 0)
             4'b1111: data_out = 4'b0000;
         endcase
     end

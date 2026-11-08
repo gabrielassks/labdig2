@@ -12,6 +12,7 @@ module literalmente_circuito_tb;
     reg        clock;
     reg        reset;
     reg  [3:0] botoes;
+    reg        botao_modo;
     reg        sensor_echo;
     wire       sensor_trigger;
     wire [6:0] sensor_db_estado;
@@ -35,6 +36,7 @@ module literalmente_circuito_tb;
     defparam DUT.FD.db2.DEBOUNCE_CNT = 10;
     defparam DUT.FD.db3.DEBOUNCE_CNT = 10;
     defparam DUT.FD.db4.DEBOUNCE_CNT = 10;
+    defparam DUT.FD.db5.DEBOUNCE_CNT = 10;
     defparam DUT.SENSOR_TIMER.PERIODO_CICLOS = 2000;
     defparam DUT.SENSOR.TIMEOUT_ECHO_CICLOS  = 500000;
 
@@ -42,6 +44,7 @@ module literalmente_circuito_tb;
         .clock            (clock),
         .reset            (reset),
         .botoes           (botoes),
+        .botao_modo       (botao_modo),
         .sensor_echo      (sensor_echo),
         .sensor_trigger   (sensor_trigger),
         .sensor_db_estado (sensor_db_estado),
@@ -96,6 +99,16 @@ module literalmente_circuito_tb;
         end
     endtask
 
+    // Task para pressionar e soltar o push button seletor de modo (ativo em nivel baixo)
+    task pressionar_botao_modo;
+        begin
+            botao_modo = 1'b0;
+            #2000;
+            botao_modo = 1'b1;
+            #2000;
+        end
+    endtask
+
     // Task para responder ao pulso de trigger com um eco de duracao controlada
     task enviar_echo_cm(input integer cm);
         begin
@@ -113,6 +126,7 @@ module literalmente_circuito_tb;
     initial begin
         reset       = 1'b1;
         botoes      = 4'b1111;
+        botao_modo  = 1'b1;
         sensor_echo = 1'b0;
 
         $display("========================================================================");
@@ -216,13 +230,23 @@ module literalmente_circuito_tb;
         // ====================================================================
         $display("\n[CENARIO 3] Distancia na jogada, casos de borda e envio pela UART");
 
-        // 3.1 Inicia o jogo ('S')
+        // 3.1 Sai da Tela Inicial para a Seleção de Modo ('M'), alterna para Modo Vídeos ('V') e inicia ('S')
         #600000; // Aguarda eventual transmissao anterior concluir
-        $display(" -> Pressionando botao para iniciar partida (esperado UART: 'S' sozinho)");
+        $display(" -> Pressionando botao na Tela Inicial para ir a Selecao de Modo (esperado UART: 'M' -> Modo Fotos)");
+        pressionar_botao(4'b0001);
+        #200000;
+        $display(" -> Pressionando botao de modo para alternar para Modo Videos (esperado UART: 'V', modo_jogo=1)");
+        pressionar_botao_modo();
+        #200000;
+        $display(" -> Pressionando botao para confirmar modo e iniciar partida (esperado UART: 'S')");
         pressionar_botao(4'b0001);
         #200000;
 
-        // 3.2 Leitura atual = 25 cm; botao CORRETO pressionado na Rodada 0 (Gabarito = 4'b0010 -> Botao 2)
+        // Verifica que apertar botao_modo durante a partida NAO altera modo_jogo
+        pressionar_botao_modo();
+        $display(" -> Verificacao travamento de modo em partida: modo_jogo=%b (esperado: 1)", DUT.modo_jogo_w);
+
+        // 3.2 Leitura atual = 25 cm; botao CORRETO pressionado na Rodada 0 do Modo Videos (Gabarito = 4'b0010 -> Botao 2)
         // Enquanto uma nova medicao de 150 cm esta em andamento (Caso de borda: jogada no meio da medicao!)
         @(negedge sensor_trigger);
         #1000;
@@ -249,18 +273,20 @@ module literalmente_circuito_tb;
         $display(" -> Verificacao LED RGB Erro: leds_rgb=%b (esperado: 100), distancia_jogada=%03h (esperado: 150)",
                  leds_rgb, DUT.distancia_jogada);
 
-        // 3.5 Caso de borda: Jogada sem leitura valida (logo apos reset -> D999)
-        $display(" -> [Caso de Borda D999] Acionando Reset e jogando antes da 1a medicao concluir (esperado: 'R', 'S', '1D999\\n')");
+        // 3.5 Caso de borda: Jogada no Modo Decifrador de Indiretas sem leitura valida (logo apos reset -> 'R', 'M', 'S', '1D999\n')
+        $display(" -> [Caso de Borda D999 + Modo Decifrador de Indiretas] Acionando Reset e jogando (Gabarito Rodada 0 = 4'b1000 -> Botao 4)");
         reset = 1'b0;
         #1000;
         reset = 1'b1;
         #250000; // Aguarda envio do 'R' de boot concluir
-        pressionar_botao(4'b0001); // Envia 'S'
+        pressionar_botao(4'b0001); // Envia 'M' (entra em SELECAO_MODO com Decifrador de Indiretas selecionado, modo_jogo=0)
+        #250000; // Aguarda envio do 'M' concluir
+        pressionar_botao(4'b0001); // Envia 'S' (inicia partida em Modo Decifrador de Indiretas)
         #250000; // Aguarda envio do 'S' concluir
-        pressionar_botao(4'b0010); // Responde Rodada 0 imediatamente (leitura ainda e 999)
+        pressionar_botao(4'b1000); // Responde Rodada 0 (Botao 4 = 4'b1000) imediatamente (leitura ainda e 999)
         #800000;
-        $display(" -> Verificacao D999: distancia_jogada=%03h (esperado: 999), uart_perda_evento=%b (esperado: 0)",
-                 DUT.distancia_jogada, uart_perda_evento);
+        $display(" -> Verificacao D999 (Modo Decifrador de Indiretas): leds_rgb=%b (esperado: 010), distancia_jogada=%03h (esperado: 999), uart_perda_evento=%b (esperado: 0)",
+                 leds_rgb, DUT.distancia_jogada, uart_perda_evento);
 
         $display("\n========================================================================");
         $display(" SIMULACAO SEMANA 2 CONCLUIDA COM SUCESSO! (uart_perda_evento = %b)", uart_perda_evento);

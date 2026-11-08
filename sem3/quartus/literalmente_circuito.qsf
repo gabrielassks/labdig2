@@ -11,6 +11,7 @@ set_location_assignment PIN_U7 -to botoes[0]
 set_location_assignment PIN_W9 -to botoes[1]
 set_location_assignment PIN_M7 -to botoes[2]
 set_location_assignment PIN_M6 -to botoes[3]
+set_location_assignment PIN_P22 -to botao_modo
 set_location_assignment PIN_T17 -to leds_rgb[0]
 set_location_assignment PIN_T19 -to leds_rgb[1]
 set_location_assignment PIN_R16 -to leds_rgb[2]
