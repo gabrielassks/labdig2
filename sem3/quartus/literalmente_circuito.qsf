@@ -6,12 +6,12 @@ set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
 set_global_assignment -name SDC_FILE clock_50mhz.sdc
 set_global_assignment -name STRATIX_DEVICE_IO_STANDARD "3.3-V LVTTL"
 set_location_assignment PIN_M9 -to clock
-set_location_assignment PIN_U13 -to reset
+set_location_assignment PIN_P22 -to reset
 set_location_assignment PIN_U7 -to botoes[0]
 set_location_assignment PIN_W9 -to botoes[1]
 set_location_assignment PIN_M7 -to botoes[2]
 set_location_assignment PIN_M6 -to botoes[3]
-set_location_assignment PIN_P22 -to botao_modo
+set_location_assignment PIN_U13 -to botao_modo
 set_location_assignment PIN_T17 -to leds_rgb[0]
 set_location_assignment PIN_T19 -to leds_rgb[1]
 set_location_assignment PIN_R16 -to leds_rgb[2]
