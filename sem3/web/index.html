@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LiteralMente 2.0 - Quiz & Sensor HC-SR04</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Inter:wght@300..700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div id="noise-filter"></div>
+
+    <!-- HUD FIXO NO TOPO: SENSOR ULTRASSÔNICO HC-SR04 (RF1) E BARRA DE CONFIANÇA -->
+    <header id="sensor-hud" class="sensor-hud glass">
+        <div class="sensor-hud__left">
+            <span class="sensor-dot" id="ws-status-dot" title="Status WebSocket"></span>
+            <span class="sensor-hud__title">HC-SR04</span>
+            <span class="sensor-hud__value" id="hud-distance-value">-- cm</span>
+            <span class="sensor-hud__badge" id="hud-confidence-badge">Aguardando leitura</span>
+        </div>
+        <div class="sensor-hud__right">
+            <div class="sensor-bar-label">
+                <span>Confiança (RF2) · Pontos: <strong id="hud-score-value">0 pts</strong></span>
+                <span id="hud-phase-indicator">Fase 1/7</span>
+            </div>
+            <div class="sensor-bar-track">
+                <div class="sensor-bar-fill" id="hud-confidence-bar" style="width: 0%;"></div>
+            </div>
+        </div>
+    </header>
+
+    <!-- TELA INICIAL -->
+    <section id="screen-start" class="screen active">
+        <div class="hero__bg">
+            <div data-us-dpi="1.5" data-us-fps="60" data-us-lazyload="true" data-us-production="true"
+                data-us-project="lFqI94GW0JcxJNk1NH4n" data-us-scale="1"
+                style="position:absolute;top:0;left:0;width:100%;height:100%;"></div>
+        </div>
+        <div class="hero__overlay"></div>
+        <div class="orb orb--1"></div>
+        <div class="orb orb--2"></div>
+
+        <div class="hero__content">
+            <img src="../assets/logo.png" alt="LiteralMente Logo" class="hero__logo"
+                onerror="this.onerror=null; this.src='https://placehold.co/600x200/000/CCC?text=LiteralMente+Logo';">
+
+            <div class="hero__badge">
+                <div class="glow-dot"></div>
+                <span class="hero__badge-new">PRESS START</span>
+                Aperte qualquer botão para iniciar
+            </div>
+        </div>
+    </section>
+
+    <!-- TELA DE SELEÇÃO DE MODO -->
+    <section id="screen-mode" class="screen">
+        <div class="orb orb--1"></div>
+        <div class="orb orb--2"></div>
+
+        <div class="mode-panel glass noise-glass">
+            <div class="hero__badge">
+                <div class="glow-dot"></div>
+                <span class="hero__badge-new">SELEÇÃO DE MODO</span>
+                Escolha o modo com o botão de modo
+            </div>
+
+            <h1 class="mode-title">Escolha como deseja jogar</h1>
+            <p class="mode-subtitle">Use o botão de modo para alternar e aperte qualquer botão de alternativa para começar</p>
+
+            <div class="mode-cards-grid">
+                <div class="mode-card glass g-border selected" id="mode-card-foto" data-mode="FOTO">
+                    <div class="mode-card__top">
+                        <span class="mode-card__icon" aria-hidden="true">🖼️</span>
+                        <span class="mode-card__status" id="mode-status-foto">SELECIONADO</span>
+                    </div>
+                    <h2 class="mode-card__title text-gradient">Modo Decifrador de Indiretas</h2>
+                    <p class="mode-card__desc">Contexto visual e regras sociais sem áudio. Interprete pedidos indiretos, expressões e sinais corporais.</p>
+                    <div class="mode-card__meta">7 Fases · Mídia Estática</div>
+                </div>
+
+                <div class="mode-card glass g-border" id="mode-card-video" data-mode="VIDEO">
+                    <div class="mode-card__top">
+                        <span class="mode-card__icon" aria-hidden="true">🎬</span>
+                        <span class="mode-card__status" id="mode-status-video">DISPONÍVEL</span>
+                    </div>
+                    <h2 class="mode-card__title text-gradient">Modo Detetive Vocal</h2>
+                    <p class="mode-card__desc">Vídeos com voz e entonação em loop. Identifique a intenção real pela prosódia em 4 alternativas.</p>
+                    <div class="mode-card__meta">7 Fases · Vídeo + Áudio</div>
+                </div>
+            </div>
+
+            <div class="mode-footer-hint">
+                <span>Alternar modo: <span class="option-key mode-key-inline">MODO</span></span>
+                <span class="mode-footer-sep">·</span>
+                <span>Confirmar e jogar: <span class="option-key mode-key-inline">1</span> <span class="option-key mode-key-inline">2</span> <span class="option-key mode-key-inline">3</span> <span class="option-key mode-key-inline">4</span></span>
+            </div>
+        </div>
+    </section>
+
+    <div id="mode-status" class="mode-status" aria-live="polite">Iniciando comunicação...</div>
+
+    <!-- TELA DE PERGUNTA -->
+    <section id="screen-question" class="screen">
+        <div class="container layout-container question-with-rpg-bar">
+            <div class="question-main-col">
+                <div class="video-container glass g-border g-border-always">
+                    <video id="question-video" src="" autoplay playsinline></video>
+                    <img id="question-image" src="" alt="Imagem da questão" style="display: none;">
+                </div>
+
+                <div class="question-options-panel">
+                    <div class="question-header-row">
+                        <h2 class="question-title" id="question-title-text">O que a pessoa quis dizer?</h2>
+                        <div class="phase-distance-pill glass" id="phase-distance-pill">
+                            <span>📏 Distância da resposta:</span>
+                            <strong id="phase-distance-text">-- cm</strong>
+                        </div>
+                    </div>
+
+                    <div class="options-grid">
+                        <div class="option-card opt-red glass" data-opt="1">
+                            <div class="option-key">1</div>
+                            <div class="option-text" id="opt-text-1">Alternativa 1</div>
+                        </div>
+                        <div class="option-card opt-green glass" data-opt="2">
+                            <div class="option-key">2</div>
+                            <div class="option-text" id="opt-text-2">Alternativa 2</div>
+                        </div>
+                        <div class="option-card opt-yellow glass" data-opt="3">
+                            <div class="option-key">3</div>
+                            <div class="option-text" id="opt-text-3">Alternativa 3</div>
+                        </div>
+                        <div class="option-card opt-blue glass" data-opt="4">
+                            <div class="option-key">4</div>
+                            <div class="option-text" id="opt-text-4">Alternativa 4</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- BARRA DE PONTUAÇÃO VERTICAL ESTILO RPG (Figura 4 / RF3 do PDF) -->
+            <aside class="rpg-vertical-widget glass g-border g-border-always" aria-label="Barra de Pontuação RPG">
+                <div class="rpg-vertical-header">
+                    <span class="rpg-lvl-badge" id="rpg-level-badge">NV. 1</span>
+                    <span class="rpg-xp-label">BARRA DE<br>PONTUAÇÃO</span>
+                </div>
+                <div class="rpg-vertical-track" role="progressbar" aria-valuemin="0" aria-valuemax="140" aria-valuenow="0" id="rpg-vertical-progressbar">
+                    <div class="rpg-vertical-tick" style="bottom: 25%;" title="35 pts (Nv. 2)"></div>
+                    <div class="rpg-vertical-tick" style="bottom: 50%;" title="70 pts (Nv. 3)"></div>
+                    <div class="rpg-vertical-tick" style="bottom: 75%;" title="105 pts (Nv. 4)"></div>
+                    <div class="rpg-vertical-fill" id="rpg-vertical-fill" style="height: 0%;">
+                        <div class="rpg-vertical-glow"></div>
+                    </div>
+                </div>
+                <div class="rpg-vertical-footer">
+                    <strong class="rpg-score-num" id="rpg-vertical-score">0</strong>
+                    <span class="rpg-score-max">/ 140 XP</span>
+                    <span class="rpg-mult-pill" id="rpg-vertical-mult">1.0x</span>
+                </div>
+            </aside>
+        </div>
+    </section>
+
+    <!-- TELA DE FEEDBACK -->
+    <section id="screen-feedback" class="screen">
+        <div class="feedback-panel glass noise-glass" id="feedback-panel">
+            <div class="cta-ring cta-ring--1"></div>
+            <div class="cta-ring cta-ring--2"></div>
+            <div class="cta-ring cta-ring--3"></div>
+
+            <h1 id="feedback-title" class="feedback-title">Feedback</h1>
+            <p class="feedback-sub" id="feedback-distance-info">📏 Distância registrada na jogada: -- cm</p>
+
+            <!-- ATUADOR DIGITAL GAMIFICADO: BARRA DE PONTUAÇÃO ANIMADA (RF3 / Figura 2) -->
+            <div class="rpg-feedback-box glass" id="rpg-feedback-box">
+                <div class="rpg-feedback-top">
+                    <div class="rpg-feedback-left">
+                        <span class="rpg-lvl-badge" id="feedback-rpg-level">NV. 1</span>
+                        <span class="rpg-feedback-title">Barra de Pontuação (XP / Confiança)</span>
+                    </div>
+                    <div class="rpg-feedback-gain" id="feedback-rpg-gain">+0 XP</div>
+                </div>
+                <div class="rpg-horizontal-track">
+                    <div class="rpg-horizontal-tick" style="left: 25%;"></div>
+                    <div class="rpg-horizontal-tick" style="left: 50%;"></div>
+                    <div class="rpg-horizontal-tick" style="left: 75%;"></div>
+                    <div class="rpg-horizontal-fill" id="feedback-rpg-fill" style="width: 0%;"></div>
+                </div>
+                <div class="rpg-feedback-bottom">
+                    <span id="feedback-rpg-confidence-label">Aguardando leitura do sensor...</span>
+                    <strong id="feedback-rpg-total-label">0 / 140 XP (0%)</strong>
+                </div>
+            </div>
+
+            <p class="feedback-sub" style="margin-top: 14px; opacity: 0.75;">Aperte para avançar para a próxima fase (P)...</p>
+        </div>
+    </section>
+
+    <!-- TELA FINAL -->
+    <section id="screen-end" class="screen">
+        <div class="end-panel glass noise-glass">
+            <div class="hero__badge">
+                <div class="glow-dot" style="background:var(--accent);"></div>
+                Fim de Jogo
+            </div>
+            <h1 class="end-title">Resultado Final</h1>
+
+            <div class="stats-grid">
+                <div class="metric glass metric-box">
+                    <div class="metric__value text-gradient" id="final-score">0</div>
+                    <div class="metric__label">Pontuação Ponderada (RF2)</div>
+                </div>
+                <div class="metric glass metric-box">
+                    <div class="metric__value text-gradient" id="final-correct">0</div>
+                    <div class="metric__label">Acertos Totais</div>
+                </div>
+                <div class="metric glass metric-box">
+                    <div class="metric__value text-gradient-h" id="final-total">0</div>
+                    <div class="metric__label">Jogadas Totais</div>
+                </div>
+            </div>
+
+            <!-- BARRA DE PONTUAÇÃO FINAL (Figura 2: PC_exibir_resumo_e_barra_final) -->
+            <div class="rpg-feedback-box glass" style="margin-bottom: 24px;">
+                <div class="rpg-feedback-top">
+                    <div class="rpg-feedback-left">
+                        <span class="rpg-lvl-badge" id="end-rpg-level">NV. 1</span>
+                        <span class="rpg-feedback-title">Nível Final da Barra de Pontuação</span>
+                    </div>
+                    <div class="rpg-feedback-gain" id="end-rpg-rank">Iniciante</div>
+                </div>
+                <div class="rpg-horizontal-track">
+                    <div class="rpg-horizontal-tick" style="left: 25%;"></div>
+                    <div class="rpg-horizontal-tick" style="left: 50%;"></div>
+                    <div class="rpg-horizontal-tick" style="left: 75%;"></div>
+                    <div class="rpg-horizontal-fill" id="end-rpg-fill" style="width: 0%;"></div>
+                </div>
+                <div class="rpg-feedback-bottom">
+                    <span>Pontuação Ponderada por Confiança (RF2 + RF3)</span>
+                    <strong id="end-rpg-total-label">0 / 140 XP (0%)</strong>
+                </div>
+            </div>
+
+            <!-- Histórico de Distâncias por Fase -->
+            <div class="distance-history glass" id="distance-history-box">
+                <div class="distance-history__title">📏 Distância registrada em cada fase (Sensor HC-SR04)</div>
+                <div class="distance-history__list" id="distance-history-list">
+                    Nenhuma leitura registrada ainda.
+                </div>
+            </div>
+
+            <div class="end-action">
+                Aperte qualquer botão para jogar novamente
+            </div>
+        </div>
+    </section>
+
+    <!-- PAINEL DE SIMULAÇÃO MOCK (SEMANA 1: TESTE DE DISTÂNCIA E EVENTOS UART) -->
+    <aside id="mock-panel" class="mock-panel glass">
+        <div class="mock-panel__header">
+            <span>🧪 Simulador UART (FPGA + HC-SR04)</span>
+            <button id="mock-toggle-btn" class="mock-btn-mini" title="Minimizar/Expandir">−</button>
+        </div>
+        <div class="mock-panel__body" id="mock-panel-body">
+            <div class="mock-row">
+                <label for="mock-dist-slider">Distância HC-SR04: <strong id="mock-dist-label">15 cm</strong> (<code id="mock-code-preview">D015</code>)</label>
+                <input type="range" id="mock-dist-slider" min="5" max="120" value="15">
+            </div>
+            <div class="mock-presets">
+                <button class="mock-chip" data-dist="15">15 cm (D015)</button>
+                <button class="mock-chip" data-dist="30">30 cm (D030)</button>
+                <button class="mock-chip" data-dist="60">60 cm (D060)</button>
+                <button class="mock-chip" data-dist="999">Timeout (D999)</button>
+            </div>
+            <div class="mock-actions">
+                <button class="mock-btn" id="btn-mock-mode-screen" title="Envia 'M' (Abre seleção de modo com Fotos)">🖼️ Tela Modo (M)</button>
+                <button class="mock-btn" id="btn-mock-mode-toggle" title="Alterna entre 'M' (Fotos) e 'V' (Vídeos)">🔀 Alternar Modo</button>
+                <button class="mock-btn" id="btn-mock-start" title="Envia 'S' (Inicia partida no modo escolhido)">▶ Iniciar (S)</button>
+                <button class="mock-btn mock-btn--dist" id="btn-mock-dist" title="Envia apenas Dxxx">📡 Enviar Distância</button>
+                <button class="mock-btn mock-btn--ok" id="btn-mock-hit" title="Envia '1Dxxx'">✅ Acerto + Dist</button>
+                <button class="mock-btn mock-btn--err" id="btn-mock-err" title="Envia '0Dxxx'">❌ Erro + Dist</button>
+                <button class="mock-btn" id="btn-mock-next" title="Envia 'P'">⏭ Avançar (P)</button>
+                <button class="mock-btn" id="btn-mock-reset" title="Envia 'R'">🔄 Reset (R)</button>
+            </div>
+            <div class="mock-log" id="mock-serial-log">
+                <span>UART RX: aguardando pacotes...</span>
+            </div>
+        </div>
+    </aside>
+
+    <script src="media/js/unicornstudio.js"></script>
+    <script>
+        if (window.UnicornStudio) {
+            UnicornStudio.init().then(() => {
+                const unicornContainers = document.querySelectorAll('[data-us-project]');
+                unicornContainers.forEach(container => {
+                    if (container.shadowRoot) {
+                        const estiloOculto = document.createElement('style');
+                        estiloOculto.textContent = `
+                            a[href*="unicorn.studio"], 
+                            img[alt*="unicorn"] { 
+                                display: none !important; 
+                                opacity: 0 !important; 
+                                pointer-events: none !important; 
+                                width: 0 !important;
+                                height: 0 !important;
+                            }
+                        `;
+                        container.shadowRoot.appendChild(estiloOculto);
+                    }
+                });
+            }).catch(err => console.warn("Aviso ao carregar Unicorn:", err));
+        }
+    </script>
+    <script src="script.js?v=2"></script>
+</body>
+
+</html>
