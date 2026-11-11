@@ -58,6 +58,41 @@ body { user-select: none; }
 @keyframes piscar { 50% { opacity: 0; } }
 
 /* ---------------------------------------------------------------------
+   Tela escura: insira o cartucho (estado AGUARDA_CARTUCHO da FPGA)
+   --------------------------------------------------------------------- */
+#screen-insert { background: #000; }
+
+.insira {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 27px;
+  text-align: center;
+}
+.insira__cartucho {
+  opacity: 0.35;
+  filter: grayscale(1);
+  animation: cartucho-flutua 2.4s steps(4) infinite;
+}
+@keyframes cartucho-flutua { 50% { transform: translateY(-9px); } }
+.insira__texto {
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 3px;
+  color: var(--paper);
+  animation: piscar 2s steps(1) infinite;
+}
+.insira__dica {
+  font-size: 12px;
+  color: var(--lilac-2);
+}
+.tecla--iniciar { --cor: var(--paper-2); font-size: 11px; }
+
+/* ---------------------------------------------------------------------
    Titulo
    --------------------------------------------------------------------- */
 #screen-start { background: var(--lilac-2); }

@@ -6,16 +6,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>LiteralMente 2.0</title>
     <link rel="icon" href="../assets/logo.png">
-    <link rel="stylesheet" href="css/pixel-base.css?v=3">
-    <link rel="stylesheet" href="style.css?v=3">
+    <link rel="stylesheet" href="css/pixel-base.css?v=4">
+    <link rel="stylesheet" href="style.css?v=4">
 </head>
 
 <body>
     <div id="viewport">
-        <div id="stage" data-tela="start">
+        <div id="stage" data-tela="insert">
+
+            <!-- ============ TELA ESCURA: INSIRA O CARTUCHO ('R' -> aqui; 'I' sai) ============ -->
+            <section id="screen-insert" class="screen active">
+                <div class="insira">
+                    <i class="insira__cartucho" data-sprite="cartucho_foto" data-escala="5"></i>
+                    <p class="insira__texto rotulo">INSIRA O CARTUCHO<br>PARA INICIAR</p>
+                    <p class="insira__dica rotulo">aperte o botão <span class="tecla tecla--iniciar tecla--mini">INICIAR</span></p>
+                </div>
+            </section>
 
             <!-- ============ TELA DE TITULO ============ -->
-            <section id="screen-start" class="screen active">
+            <section id="screen-start" class="screen">
                 <div class="ceu" id="ceu"></div>
                 <i class="nuvem nuvem--1" data-sprite="nuvem" data-escala="4"></i>
                 <i class="nuvem nuvem--2" data-sprite="nuvem" data-escala="3"></i>
@@ -34,10 +43,10 @@
 
                 <p class="aperte rotulo">
                     <i data-sprite="cursor" data-escala="3"></i>
-                    APERTE QUALQUER BOTÃO
+                    APERTE QUALQUER BOTÃO PARA JOGAR
                     <i class="espelhado" data-sprite="cursor" data-escala="3"></i>
                 </p>
-                <p class="versao rotulo">v2.0 · semana 3</p>
+                <p class="versao rotulo">v2.0 · semana 4</p>
             </section>
 
             <!-- ============ SELECAO DE MODO (CARTUCHOS) ============ -->
@@ -184,6 +193,7 @@
                 <button class="mock-chip" data-dist="999">Timeout</button>
             </div>
             <div class="mock__acoes">
+                <button id="btn-mock-cartucho" title="Envia 'I'">Cartucho (I)</button>
                 <button id="btn-mock-mode-screen" title="Envia 'M'">Tela modo (M)</button>
                 <button id="btn-mock-mode-toggle" title="Alterna 'M'/'V'">Trocar modo</button>
                 <button id="btn-mock-start" title="Envia 'S'">Iniciar (S)</button>
@@ -193,14 +203,14 @@
                 <button id="btn-mock-next" title="Envia 'P'">Avançar (P)</button>
                 <button id="btn-mock-reset" title="Envia 'R'">Reset (R)</button>
             </div>
-            <p class="mock__teclas">Teclado: <b>1–4</b> responder · <b>M</b> trocar modo · <b>R</b> reset · <b>F</b> medidor de FPS · <b>D</b> abre/fecha este painel</p>
+            <p class="mock__teclas">Teclado: <b>I</b> inserir cartucho · <b>1–4</b> responder · <b>M</b> trocar modo · <b>R</b> reset · <b>F</b> medidor de FPS · <b>D</b> abre/fecha este painel</p>
             <p class="mock__log" id="mock-serial-log">UART RX: aguardando pacotes...</p>
         </div>
     </aside>
 
-    <script src="js/sprites.js?v=3"></script>
-    <script src="js/pixel-ui.js?v=3"></script>
-    <script src="script.js?v=3"></script>
+    <script src="js/sprites.js?v=4"></script>
+    <script src="js/pixel-ui.js?v=4"></script>
+    <script src="script.js?v=4"></script>
 </body>
 
 </html>
