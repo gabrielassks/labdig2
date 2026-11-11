@@ -1,8 +1,8 @@
 id_fase,entonacao,caminho_video,alt_1,alt_2,alt_3,alt_4,gabarito
-1,Ênfase em 'I' (Eu),vid-1/vid-1.mp4,Fui eu quem disse,Outra pessoa disse isso,Ninguém disse nada,Eu esqueci o que disse,2
-2,Ênfase em 'Never' (Nunca),vid-2/vid-2.mp4,Eu disse isso ontem,Eu disse baixinho,Eu absolutamente não disse isso,Eu talvez tenha dito,3
-3,Ênfase em 'Said' (Disse),vid-3/vid-3.mp4,Eu escrevi ou dei a entender,Eu falei isso gritando,Eu disse para todo mundo,Ela escutou errado,1
-4,Ênfase em 'She' (Ela),vid-4/vid-4.mp4,Ela roubou mesmo,Fui eu quem roubou,Ninguém roubou nada,Foi outra pessoa que roubou,4
-5,Ênfase em 'Stole' (Roubou),vid-5/vid-5.mp4,Ela apenas pegou emprestado,Ela escondeu por brincadeira,Ela roubou e fugiu,Ela perdeu o dinheiro,1
-6,Ênfase em 'My' (Meu),vid-6/vid-6.mp4,Ela roubou o meu dinheiro,O dinheiro era de outra pessoa,O dinheiro era de mentira,Eu dei o dinheiro para ela,2
-7,Ênfase em 'Money' (Dinheiro),vid-7/vid-7.mp4,Ela pegou outra coisa que não era dinheiro,Ela roubou exatamente o dinheiro,Ela não pegou nada meu,Ela rasgou o dinheiro,1
+1,Ênfase em 'I' (Eu),vid/vid-1/vid-1.mp4,Fui eu quem disse,Outra pessoa disse isso,Ninguém disse nada,Eu esqueci o que disse,2
+2,Ênfase em 'Never' (Nunca),vid/vid-2/vid-2.mp4,Eu disse isso ontem,Eu disse baixinho,Eu absolutamente não disse isso,Eu talvez tenha dito,3
+3,Ênfase em 'Said' (Disse),vid/vid-3/vid-3.mp4,Eu escrevi ou dei a entender,Eu falei isso gritando,Eu disse para todo mundo,Ela escutou errado,1
+4,Ênfase em 'She' (Ela),vid/vid-4/vid-4.mp4,Ela roubou mesmo,Fui eu quem roubou,Ninguém roubou nada,Foi outra pessoa que roubou,4
+5,Ênfase em 'Stole' (Roubou),vid/vid-5/vid-5.mp4,Ela apenas pegou emprestado,Ela escondeu por brincadeira,Ela roubou e fugiu,Ela perdeu o dinheiro,1
+6,Ênfase em 'My' (Meu),vid/vid-6/vid-6.mp4,Ela roubou o meu dinheiro,O dinheiro era de outra pessoa,O dinheiro era de mentira,Eu dei o dinheiro para ela,2
+7,Ênfase em 'Money' (Dinheiro),vid/vid-7/vid-7.mp4,Ela pegou outra coisa que não era dinheiro,Ela roubou exatamente o dinheiro,Ela não pegou nada meu,Ela rasgou o dinheiro,1
