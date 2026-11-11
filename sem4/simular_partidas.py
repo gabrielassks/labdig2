@@ -54,7 +54,7 @@ def simular(n: int, pasta: str, seed: int, silencioso: bool = True) -> list[str]
         servidor.registro = reg
         servidor.reiniciar_decodificador()
 
-        fluxo = ["R", "M"] + (["V"] if modo == "VIDEO" else []) + ["S"]
+        fluxo = ["R", "I", "M"] + (["V"] if modo == "VIDEO" else []) + ["S"]
         passos = []  # (atraso_s, texto)
         for fase in range(7):
             chance = min(0.97, DIFICULDADE[modo][fase] + 0.25 * progresso)
