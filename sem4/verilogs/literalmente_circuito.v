@@ -2,7 +2,7 @@ module literalmente_circuito (
     input        clock,
     input        reset,
     input  [3:0] botoes,
-    input        botao_modo, // Push button seletor de modo (ativo em nível baixo)
+    input        botao_sistema, // Push button de sistema / modo (ativo em nível baixo)
     input        botao_iniciar, // Push button de iniciar / inserir cartucho (ativo em nível baixo)
     input        sensor_echo,
     output       sensor_trigger,
@@ -19,7 +19,7 @@ module literalmente_circuito (
     output [3:0] leds
 );
 
-    wire jogada_feita_w, pulso_modo_w, pulso_iniciar_w, modo_jogo_w, acertou_w, fim_w, limpa_w, registra_w, zera_rod_w, conta_rod_w, tx_partida_w;
+    wire jogada_feita_w, pulso_sistema_w, pulso_iniciar_w, modo_jogo_w, acertou_w, fim_w, limpa_w, registra_w, zera_rod_w, conta_rod_w, tx_partida_w;
     wire [4:0] s_estado; // 5 bits: estados AGUARDA_CARTUCHO (16) e ENVIA_CARTUCHO (17)
     wire [3:0] s_jogada, s_rodada, s_gab;
     wire [7:0] s_tx_ascii;
@@ -48,7 +48,7 @@ module literalmente_circuito (
         .clock(clock), 
         .reset(reset), 
         .botoes_fisicos(botoes),
-        .botao_modo(botao_modo),
+        .botao_sistema(botao_sistema),
         .botao_iniciar(botao_iniciar),
         .modo_jogo(modo_jogo_w),
         .limpaR(limpa_w), 
@@ -56,7 +56,7 @@ module literalmente_circuito (
         .zera_rodada(zera_rod_w), 
         .conta_rodada(conta_rod_w),
         .jogada_feita(jogada_feita_w), 
-        .pulso_modo(pulso_modo_w),
+        .pulso_sistema(pulso_sistema_w),
         .pulso_iniciar(pulso_iniciar_w),
         .acertou(acertou_w), 
         .fim_de_jogo(fim_w),
@@ -71,7 +71,7 @@ module literalmente_circuito (
         .clock(clock), 
         .reset(reset_limpo), 
         .jogada_feita(jogada_feita_w),
-        .pulso_modo(pulso_modo_w),
+        .pulso_sistema(pulso_sistema_w),
         .pulso_iniciar(pulso_iniciar_w),
         .acertou(acertou_w), 
         .fim_de_jogo(fim_w), 
