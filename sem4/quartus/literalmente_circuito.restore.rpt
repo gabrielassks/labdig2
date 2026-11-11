@@ -1,0 +1,105 @@
+Restore Archived Project report for literalmente_circuito
+Mon Nov 09 15:19:57 2026
+Quartus Prime Version 20.1.1 Build 720 11/11/2020 SJ Lite Edition
+
+
+---------------------
+; Table of Contents ;
+---------------------
+  1. Legal Notice
+  2. Restore Archived Project Summary
+  3. Restore Archived Project Messages
+  4. Files Restored
+  5. Files Not Restored
+
+
+
+----------------
+; Legal Notice ;
+----------------
+Copyright (C) 2020  Intel Corporation. All rights reserved.
+Your use of Intel Corporation's design tools, logic functions 
+and other software and tools, and any partner logic 
+functions, and any output files from any of the foregoing 
+(including device programming or simulation files), and any 
+associated documentation or information are expressly subject 
+to the terms and conditions of the Intel Program License 
+Subscription Agreement, the Intel Quartus Prime License Agreement,
+the Intel FPGA IP License Agreement, or other applicable license
+agreement, including, without limitation, that your use is for
+the sole purpose of programming logic devices manufactured by
+Intel and sold by Intel or its authorized distributors.  Please
+refer to the applicable agreement for further details, at
+https://fpgasoftware.intel.com/eula.
+
+
+
++-------------------------------------------------------------------------+
+; Restore Archived Project Summary                                        ;
++---------------------------------+---------------------------------------+
+; Restore Archived Project Status ; Successful - Mon Nov 09 15:19:56 2026 ;
+; Revision Name                   ; literalmente_circuito                 ;
+; Top-level Entity Name           ; literalmente_circuito                 ;
+; Family                          ; Cyclone V                             ;
++---------------------------------+---------------------------------------+
+
+
++-----------------------------------+
+; Restore Archived Project Messages ;
++-----------------------------------+
+Info: Successfully restored 'C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/quartus/literalmente_circuito.qar' into the 'C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/quartus/literalmente_circuito_restored/' directory
+Info: Generated report 'literalmente_circuito.restore.rpt'
+Info (23030): Evaluation of Tcl script c:/intelfpga_lite/20.1/quartus/common/tcl/apps/qpm/qar.tcl was successful
+Info: Quartus Prime Shell was successful. 0 errors, 0 warnings
+    Info: Peak virtual memory: 4791 megabytes
+    Info: Processing ended: Mon Nov 09 15:19:58 2026
+    Info: Elapsed time: 00:00:04
+    Info: Total CPU time (on all processors): 00:00:01
+
+
++---------------------------+
+; Files Restored            ;
++---------------------------+
+; File Name                 ;
++---------------------------+
+; qar_info.json             ;
+; comparador_85.v           ;
+; contador_163.v            ;
+; contador_bcd_3digitos.v   ;
+; contador_cm.v             ;
+; contador_cm_fd.v          ;
+; contador_cm_uc.v          ;
+; contador_m.v              ;
+; control_unit.v            ;
+; datapath.v                ;
+; debounce.v                ;
+; deslocador_n.v            ;
+; edge_detector.v           ;
+; estado7seg.v              ;
+; gerador_pulso.v           ;
+; hexa7seg.v                ;
+; interface_hcsr04.v        ;
+; interface_hcsr04_fd.v     ;
+; interface_hcsr04_uc.v     ;
+; literalmente_circuito.qpf ;
+; literalmente_circuito.qsf ;
+; literalmente_circuito.v   ;
+; registrador_4.v           ;
+; registrador_n.v           ;
+; sensor_periodico.v        ;
+; sync_rom_16x4.v           ;
+; tx_serial_7N2.v           ;
+; tx_serial_7N2_fd.v        ;
+; tx_serial_uc.v            ;
+; uart_jogo_distancia.v     ;
+; assignment_defaults.qdf   ;
++---------------------------+
+
+
++--------------------+
+; Files Not Restored ;
++--------------------+
+; File Name          ;
++--------------------+
+
+

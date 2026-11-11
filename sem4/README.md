@@ -1,0 +1,181 @@
+# LiteralMente 2.0 — Semana 3: como rodar
+
+O software é um único programa Python (`servidor.py`). Ele serve o jogo e o dashboard no navegador e, quando há placa, lê a FPGA pela serial. Não precisa de internet.
+
+| Endereço | O que é |
+|---|---|
+| http://localhost:8000/web/index.html | Jogo |
+| http://localhost:8000/web/dashboard.html | Diário de Aventura (dashboard das partidas) |
+
+Há dois jeitos de rodar:
+
+- **Simulação** (`--mock`): sem placa. Você joga pelo teclado ou mouse. Bom para testar em casa.
+- **FPGA**: com a DE0-CV ligada pelo conversor CP2102. É o modo da bancada.
+
+---
+
+## Requisitos
+
+- **Python 3.10 ou mais novo** (`python3 --version` no WSL, `py -3 --version` no Windows).
+- **pyserial**, só para o modo FPGA. Sem ele, o servidor abre direto em simulação.
+- Um navegador (Chrome, Edge ou Firefox).
+
+---
+
+## Windows (recomendado na bancada)
+
+### 1. Instalar a dependência (uma vez)
+
+Abra o terminal (PowerShell ou Prompt) dentro da pasta `sem3` e rode:
+
+```bat
+py -3 -m pip install -r requirements.txt
+```
+
+### 2a. Rodar em simulação (sem placa)
+
+Dê dois cliques em **`INICIAR_SIMULACAO_WINDOWS.bat`**. Ele sobe o servidor e abre o jogo no navegador.
+
+Ou, pelo terminal:
+
+```bat
+py -3 servidor.py --mock
+```
+
+### 2b. Rodar com a FPGA
+
+1. Programe a placa no Quartus e ligue o CP2102: RXD do CP2102 no `UART_TX` (PIN_T18) e GND com GND.
+2. Descubra a porta COM: **Gerenciador de Dispositivos → Portas (COM e LPT) → "Silicon Labs CP210x … (COM3)"**.
+3. Dê dois cliques em **`INICIAR_FPGA_WINDOWS.bat`** e digite a porta (ex.: `COM3`).
+
+Ou, pelo terminal:
+
+```bat
+py -3 servidor.py COM3
+```
+
+Se a porta não abrir, o servidor avisa e entra sozinho em simulação. Confira a porta e se nenhum outro programa (Tera Term, monitor serial) está usando ela.
+
+### 3. Dashboard
+
+Dê dois cliques em **`ABRIR_DASHBOARD_WINDOWS.bat`**. Se o servidor já estiver rodando, ele só abre a página; se não, sobe o servidor em simulação antes.
+
+---
+
+## WSL (Ubuntu)
+
+### 1. Instalar a dependência (uma vez)
+
+```bash
+cd ~/labdig2/sem3
+python3 -m pip install -r requirements.txt
+```
+
+### 2a. Rodar em simulação (sem placa)
+
+```bash
+cd ~/labdig2/sem3
+python3 servidor.py --mock
+```
+
+O navegador do **Windows** acessa o servidor do WSL normalmente pelo `localhost`. Abra http://localhost:8000/web/index.html ou, de outro terminal do WSL:
+
+```bash
+explorer.exe "http://localhost:8000/web/index.html"
+explorer.exe "http://localhost:8000/web/dashboard.html"
+```
+
+Para encerrar o servidor: `Ctrl+C` no terminal onde ele está rodando.
+
+### 2b. Rodar com a FPGA no WSL (opcional)
+
+O WSL não enxerga USB sozinho. Para a bancada, **é mais simples usar o Windows** (seção acima). Se quiser mesmo pelo WSL:
+
+1. No **PowerShell como administrador** (uma vez): `winget install usbipd`
+2. Ainda no PowerShell, liste e encaminhe o CP2102 para o WSL:
+   ```powershell
+   usbipd list                          # anote o BUSID do "CP210x" (ex.: 2-3)
+   usbipd bind --busid 2-3              # só na primeira vez
+   usbipd attach --wsl --busid 2-3      # repetir sempre que replugar o cabo
+   ```
+3. No WSL:
+   ```bash
+   ls /dev/ttyUSB*                      # deve aparecer /dev/ttyUSB0
+   sudo usermod -aG dialout $USER       # uma vez; depois feche e reabra o WSL
+   python3 servidor.py /dev/ttyUSB0
+   ```
+
+> Rode o servidor em **um lugar só** (WSL ou Windows). Os dois usam as portas 8000 e 8765 e entram em conflito.
+
+---
+
+## Como jogar no modo simulação
+
+| Tela | Teclas |
+|---|---|
+| Título | qualquer tecla `1`–`4`, `Enter` ou espaço |
+| Seleção de cartucho | `M` (ou setas) troca o modo; `1`–`4` começa |
+| Pergunta | `1`–`4` responde (ou clique na alternativa) |
+| Resultado da fase | qualquer tecla avança |
+| Fim de jogo | qualquer tecla volta à seleção de modo |
+
+Outras teclas:
+
+- `R`: reinicia (como o reset da placa).
+- `D`: abre ou fecha o **painel de debug**, onde você escolhe a distância simulada do sensor (15, 45 ou 90 cm, ou timeout).
+- `F`: liga o **medidor de FPS** (funciona também com a FPGA). Ele mostra "RF3 OK" se o mínimo ficar ≥ 30 FPS.
+
+Com a FPGA conectada, o teclado não controla o jogo; só os botões da placa. O painel de debug some.
+
+---
+
+## Partidas e dashboard
+
+- Cada partida vira um arquivo em `dados/partidas/AAAA-MM-DD_HH-MM-SS.json`, salvo ao fim do jogo (`F`) ou quando ela é interrompida (`R`, ou troca de modo no meio). Essa pasta não vai para o git.
+- O dashboard lista as partidas, mostra gráficos da partida escolhida e a evolução por sessão, e exporta CSV (abre direto no Excel em português).
+- Se ainda não houver partidas, ele mostra as 3 de exemplo de `dados/exemplo/`.
+- Para gerar partidas falsas e ver o dashboard sem jogar:
+  ```bash
+  python3 simular_partidas.py --n 5        # WSL
+  py -3 simular_partidas.py --n 5          # Windows
+  ```
+- Para salvar em outra pasta: `servidor.py --mock --dados minha_pasta`.
+
+---
+
+## Capturas de tela para o relatório
+
+Abra o jogo direto numa tela, sem precisar jogar:
+
+```
+http://localhost:8000/web/index.html?demo=modo
+http://localhost:8000/web/index.html?demo=video
+http://localhost:8000/web/index.html?demo=pergunta
+http://localhost:8000/web/index.html?demo=acerto
+http://localhost:8000/web/index.html?demo=erro
+http://localhost:8000/web/index.html?demo=fim
+http://localhost:8000/web/dashboard.html?aba=progresso
+```
+
+---
+
+## Testes
+
+Da raiz do repositório (`labdig2`):
+
+```bash
+python3 -m unittest discover -s sem3/testes -v
+```
+
+---
+
+## Problemas comuns
+
+| Sintoma | O que fazer |
+|---|---|
+| Página não abre | O servidor está rodando? O terminal deve mostrar "SERVIDOR LITERALMENTE 2.0 ONLINE". |
+| `Address already in use` / porta ocupada | Já existe um servidor aberto (talvez no outro sistema, WSL ou Windows). Feche-o. |
+| Selo "OFFLINE · LOCAL" no jogo | A página foi aberta como arquivo, sem servidor. Abra pelo endereço `localhost:8000`. |
+| Vídeo do Detetive Vocal sem som | O navegador bloqueia som automático até o primeiro clique ou tecla na página. |
+| FPGA não responde | Confira a porta COM, o GND em comum e se o Tera Term está fechado. Veja também `TESTE_SERIAL.md`. |
+| Mudanças no código não aparecem | Recarregue com `Ctrl+F5`. |
