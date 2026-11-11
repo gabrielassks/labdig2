@@ -537,9 +537,14 @@ function resetGame() {
     transitionTo('insert'); // Tela escura: aguarda o botao iniciar ('I')
 }
 
-/** 'I': botao iniciar pressionado (cartucho inserido) -> tela de titulo com a logo. */
+/** 'I': botao iniciar (cartucho inserido) ou botao_sistema durante partida -> tela de titulo com a logo. */
 function inserirCartucho() {
     pararVideo();
+    modoTravado = false;
+    selecionarModo('FOTO', true);
+    zerarPartida();
+    atualizarIndicadorFaseHUD();
+    animarBarraDePontuacao(0, 1.0, 'Sistema reiniciado');
     transitionTo('start');
 }
 
@@ -708,11 +713,17 @@ document.addEventListener('keydown', (event) => {
         case 'question':
             if (['1', '2', '3', '4'].includes(key)) {
                 processAnswer(parseInt(key, 10));
+            } else if (key === 'M') {
+                event.preventDefault();
+                dispararPacoteMock('I');
             }
             break;
 
         case 'feedback':
-            if (['P', '1', '2', '3', '4', 'ENTER', ' '].includes(key)) {
+            if (key === 'M') {
+                event.preventDefault();
+                dispararPacoteMock('I');
+            } else if (['P', '1', '2', '3', '4', 'ENTER', ' '].includes(key)) {
                 event.preventDefault();
                 pedirAvanco();
             }

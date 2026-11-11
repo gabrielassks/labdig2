@@ -5,7 +5,7 @@ O circuito transmite pela UART em **115200 baud, 8N1**. Os nomes dos modulos e a
 O protocolo emitido pela FPGA usa eventos de um caractere:
 
 - `R`: reset (mantem na tela escura inicial, aguardando o cartucho)
-- `I`: botao iniciar / cartucho inserido (`botao_iniciar` -> tela de titulo)
+- `I`: tela de titulo (`botao_iniciar` ao inserir o cartucho na tela escura, ou `botao_sistema` ao interromper uma partida em andamento)
 - `M` / `V`: selecao de modo (`M` = Fotos / Decifrador de Indiretas, `V` = Videos / Detetive Vocal)
 - `S`: inicio da partida
 - `1` / `0`: resposta correta ou incorreta; logo depois a FPGA envia a distancia, por exemplo `1D015\r\n` (`D999` indica timeout)

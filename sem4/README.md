@@ -116,8 +116,8 @@ O WSL não enxerga USB sozinho. Para a bancada, **é mais simples usar o Windows
 | Insira o cartucho (tela inicial escura) | `I`, `Enter`, espaço ou clique (simula o botão iniciar) |
 | Título | `1`–`4`, `M`, `S`, `Enter`, espaço ou clique |
 | Seleção de cartucho | `M`, `V` ou setas trocam o modo; `1`–`4`, `S`, `Enter`, espaço (ou clique no selecionado) começam |
-| Pergunta | `1`–`4` responde (ou clique na alternativa) |
-| Resultado da fase | `P`, `1`–`4`, `Enter`, espaço ou clique avançam |
+| Pergunta | `1`–`4` responde (ou clique na alternativa); `M` interrompe a partida e volta ao título |
+| Resultado da fase | `P`, `1`–`4`, `Enter`, espaço ou clique avançam; `M` interrompe e volta ao título |
 | Fim de jogo | `1`–`4`, `M`, `S`, `Enter`, espaço ou clique voltam à seleção de modo |
 
 Outras teclas:

@@ -18,7 +18,7 @@ EVENTOS = {
     "P": "proxima rodada",
     "F": "fim de jogo",
     "R": "reset (tela escura: insira o cartucho)",
-    "I": "botao iniciar (cartucho inserido -> tela titulo)",
+    "I": "tela titulo (cartucho inserido ou reset de partida pelo botao de sistema)",
 }
 
 

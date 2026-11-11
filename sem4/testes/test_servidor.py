@@ -126,6 +126,18 @@ class TestRegistroPartidas(BaseRegistro):
         self.assertEqual(p["rodadas"][0]["pontos"], 20)
         self.assertNotIn("I", [e["ev"] for e in p["eventos"]])
 
+    def test_botao_sistema_interrompe_partida_e_volta_ao_logo(self):
+        # Durante a partida, 'botao_sistema' envia 'I' para interromper e voltar ao logo
+        self.enviar("MVS")
+        self.enviar("1D025\r\n", avancar=2)
+        self.enviar("I")
+        p = self.carregar(self.arquivos()[0])
+        self.assertEqual(p["modo"], "VIDEO")
+        self.assertEqual(p["status"], "interrompida")
+        self.assertEqual(p["eventos"][-1]["ev"], "I")
+        self.assertFalse(servidor.registro.estado()["ativa"])
+        self.assertEqual(servidor.registro.estado()["modo"], "FOTO")
+
     def test_troca_de_modo_no_meio_interrompe(self):
         self.enviar("MS")
         self.enviar("0D050\r\n", avancar=3)

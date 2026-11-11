@@ -348,9 +348,10 @@ class RegistroPartidas:
             self._fechar_rodada_pendente()
             self._log("F")
             salvo = self._salvar("completa")
-        elif ch == "R":
-            self._log("R")
+        elif ch in ("R", "I"):
+            self._log(ch)
             salvo = self._salvar("interrompida")
+            self.modo = "FOTO"
         return salvo
 
     def distancia(self, codigo_3dig: str):
@@ -617,7 +618,7 @@ async def processar_fluxo_caracteres(texto: str):
                 "P": f"PRÓXIMA RODADA (Rodada {rodada_atual}/7)",
                 "F": f"FIM DE JOGO (Pontuação Final: {pontuacao_total} pts)",
                 "R": "RESET GLOBAL (tela escura: insira o cartucho)",
-                "I": "INÍCIO (botão iniciar: cartucho inserido -> tela título)",
+                "I": "TELA TÍTULO (cartucho inserido ou reset de partida pelo botão de sistema)",
             }
             print(f"🎮 [Evento Jogo] FPGA enviou: '{ch}' -> {nomes.get(ch, ch)}")
             if registro is not None:
