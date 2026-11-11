@@ -3,10 +3,12 @@
  * Selecao de modos (M/V) + Sensor HC-SR04 + Pontuacao Ponderada (RF2) + Barra de Energia (RF3)
  *
  * Protocolo recebido da FPGA (ou do simulador), via servidor.py -> WebSocket:
+ *   'R'        reset: tela escura 'insira o cartucho para iniciar'
+ *   'I'        botao iniciar (cartucho inserido): tela de titulo com a logo
  *   'M' / 'V'  tela de selecao (Decifrador de Indiretas / Detetive Vocal)
  *   'S'        inicio da partida            '1' / '0'  acerto / erro
  *   'Dxxx'     distancia em cm (999 = timeout)
- *   'P'        proxima fase   'F' fim de jogo   'R' reset
+ *   'P'        proxima fase   'F' fim de jogo
  *
  * No modo simulacao, as respostas do teclado/mouse tambem viajam pelo WebSocket
  * ('1Dxxx', '0Dxxx', 'P', 'F'), pelo mesmo caminho da FPGA, para que o servidor
@@ -16,6 +18,7 @@ console.log("LiteralMente 2.0 (Semana 3) carregado.");
 
 const stage = document.getElementById('stage');
 const screens = {
+    insert: document.getElementById('screen-insert'),
     start: document.getElementById('screen-start'),
     mode: document.getElementById('screen-mode'),
     question: document.getElementById('screen-question'),
@@ -37,7 +40,7 @@ let correctAnswersCount = 0;
 let totalPlaysCount = 0;
 let weightedScoreTotal = 0;
 let isAnimating = false;
-let currentScreen = 'start';  // 'start' | 'mode' | 'question' | 'feedback' | 'end'
+let currentScreen = 'insert'; // 'insert' | 'start' | 'mode' | 'question' | 'feedback' | 'end'
 let videoLoopTimeout = null;
 
 // Estado do Sensor HC-SR04 (RF1) e Pontuação Ponderada (RF2)
@@ -531,6 +534,17 @@ function resetGame() {
     zerarPartida();
     atualizarIndicadorFaseHUD();
     animarBarraDePontuacao(0, 1.0, 'Sistema reiniciado');
+    transitionTo('insert'); // Tela escura: aguarda o botao iniciar ('I')
+}
+
+/** 'I': botao iniciar (cartucho inserido) ou botao_sistema durante partida -> tela de titulo com a logo. */
+function inserirCartucho() {
+    pararVideo();
+    modoTravado = false;
+    selecionarModo('FOTO', true);
+    zerarPartida();
+    atualizarIndicadorFaseHUD();
+    animarBarraDePontuacao(0, 1.0, 'Sistema reiniciado');
     transitionTo('start');
 }
 
@@ -595,6 +609,9 @@ function tratarComandoFPGA(comando) {
     } else if (comando === 'R') {
         console.log("Reset acionado!");
         resetGame();
+    } else if (comando === 'I') {
+        console.log("Cartucho inserido (botao iniciar)!");
+        inserirCartucho();
     } else if (comando.startsWith('D') && comando.length === 4) {
         registrarRecebimentoDistancia(comando);
     }
@@ -667,6 +684,14 @@ document.addEventListener('keydown', (event) => {
     if (isAnimating || event.repeat) return;
 
     switch (currentScreen) {
+        case 'insert':
+            // Simula o botao iniciar da placa (unico botao aceito nesta tela)
+            if (['I', 'ENTER', ' '].includes(key)) {
+                event.preventDefault();
+                dispararPacoteMock('I');
+            }
+            break;
+
         case 'start':
             if (['1', '2', '3', '4', 'M', 'S', 'ENTER', ' '].includes(key)) {
                 event.preventDefault();
@@ -688,11 +713,17 @@ document.addEventListener('keydown', (event) => {
         case 'question':
             if (['1', '2', '3', '4'].includes(key)) {
                 processAnswer(parseInt(key, 10));
+            } else if (key === 'M') {
+                event.preventDefault();
+                dispararPacoteMock('I');
             }
             break;
 
         case 'feedback':
-            if (['P', '1', '2', '3', '4', 'ENTER', ' '].includes(key)) {
+            if (key === 'M') {
+                event.preventDefault();
+                dispararPacoteMock('I');
+            } else if (['P', '1', '2', '3', '4', 'ENTER', ' '].includes(key)) {
                 event.preventDefault();
                 pedirAvanco();
             }
@@ -764,6 +795,9 @@ window.addEventListener('load', () => {
     feedbackOverlay.addEventListener('click', () => {
         if (modoHardware !== 'REAL' && currentScreen === 'feedback' && !isAnimating) pedirAvanco();
     });
+    screens.insert.addEventListener('click', () => {
+        if (modoHardware !== 'REAL' && currentScreen === 'insert' && !isAnimating) dispararPacoteMock('I');
+    });
     screens.start.addEventListener('click', () => {
         if (modoHardware !== 'REAL' && currentScreen === 'start' && !isAnimating) dispararPacoteMock('M');
     });
@@ -808,6 +842,7 @@ window.addEventListener('load', () => {
         if (e.currentTarget.classList.contains('recolhido')) alternarPainelDebug();
     });
 
+    document.getElementById('btn-mock-cartucho')?.addEventListener('click', () => dispararPacoteMock('I'));
     document.getElementById('btn-mock-mode-screen')?.addEventListener('click', () => dispararPacoteMock('M'));
     document.getElementById('btn-mock-mode-toggle')?.addEventListener('click', () => {
         if (currentScreen !== 'mode') {
@@ -828,11 +863,12 @@ window.addEventListener('load', () => {
 
 /**
  * Modo demonstração para capturas de tela do relatório (não envia nada ao servidor):
- *   index.html?demo=modo | video | pergunta | acerto | erro | fim
+ *   index.html?demo=titulo | modo | video | pergunta | acerto | erro | fim
  */
 function executarDemo(demo) {
     if (!demo) return;
     const seq = {
+        titulo: ['I'],
         modo: ['M'],
         video: ['M', 'V', 'S'],
         pergunta: ['M', 'S', '1', 'D022', 'P', '0', 'D075', 'P'],

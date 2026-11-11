@@ -5,7 +5,8 @@ module datapath (
     input        clock,
     input        reset,
     input  [3:0] botoes_fisicos,
-    input        botao_modo,     // Push button seletor de modo (ativo baixo na placa)
+    input        botao_sistema,  // Push button de sistema / modo (ativo baixo na placa)
+    input        botao_iniciar,  // Push button de iniciar / inserir cartucho (ativo baixo na placa)
     input        modo_jogo,      // 0 = Modo Fotos, 1 = Modo Vídeos
     input        limpaR,
     input        registraR,
@@ -13,7 +14,8 @@ module datapath (
     input        conta_rodada,  
     
     output       jogada_feita,
-    output       pulso_modo,     // Pulso de 1 clock ao pressionar o botão de modo
+    output       pulso_sistema,  // Pulso de 1 clock ao pressionar o botão de sistema
+    output       pulso_iniciar,  // Pulso de 1 clock ao pressionar o botão de iniciar
     output       acertou,
     output       fim_de_jogo,   
     output [3:0] db_jogada,
@@ -26,26 +28,30 @@ module datapath (
     wire [3:0] botoes_limpos;
     wire [3:0] botoes_corrigidos;
     wire       s_reset_limpo;
-    wire       s_modo_limpo;
-    wire       s_modo_corrigido;
+    wire       s_sistema_limpo;
+    wire       s_sistema_corrigido;
+    wire       s_iniciar_limpo;
+    wire       s_iniciar_corrigido;
      
-    assign botoes_corrigidos = ~botoes_limpos;
-    assign reset_limpo       = ~s_reset_limpo;
-    assign s_modo_corrigido  = ~s_modo_limpo;
-    assign db_botoes         = botoes_corrigidos;
+    assign botoes_corrigidos   = ~botoes_limpos;
+    assign reset_limpo         = ~s_reset_limpo;
+    assign s_sistema_corrigido = ~s_sistema_limpo;
+    assign s_iniciar_corrigido = ~s_iniciar_limpo;
+    assign db_botoes           = botoes_corrigidos;
 
-    // 1. Debouncers dos botões de alternativa, reset e botão seletor de modo
+    // 1. Debouncers dos botões de alternativa, reset, botão de sistema e botão de iniciar
     debouncer db0 (.clk(clock), .rst_n(1'b1), .button_in(botoes_fisicos[0]), .button_out(botoes_limpos[0]));
     debouncer db1 (.clk(clock), .rst_n(1'b1), .button_in(botoes_fisicos[1]), .button_out(botoes_limpos[1]));
     debouncer db2 (.clk(clock), .rst_n(1'b1), .button_in(botoes_fisicos[2]), .button_out(botoes_limpos[2]));
     debouncer db3 (.clk(clock), .rst_n(1'b1), .button_in(botoes_fisicos[3]), .button_out(botoes_limpos[3]));
     debouncer db4 (.clk(clock), .rst_n(1'b1), .button_in(reset),             .button_out(s_reset_limpo));
-    debouncer db5 (.clk(clock), .rst_n(1'b1), .button_in(botao_modo),        .button_out(s_modo_limpo));
+    debouncer db5 (.clk(clock), .rst_n(1'b1), .button_in(botao_sistema),     .button_out(s_sistema_limpo));
+    debouncer db6 (.clk(clock), .rst_n(1'b1), .button_in(botao_iniciar),     .button_out(s_iniciar_limpo));
      
     // 2. Lógica OR dos 4 botões de alternativa
     wire s_or = botoes_corrigidos[0] | botoes_corrigidos[1] | botoes_corrigidos[2] | botoes_corrigidos[3];
 
-    // 3. Detectores de Borda (alternativas e botão seletor de modo)
+    // 3. Detectores de Borda (alternativas, botão de sistema e botão de iniciar)
     edge_detector Detector (
         .clock(clock), 
         .reset(~s_reset_limpo), 
@@ -53,11 +59,18 @@ module datapath (
         .pulso(jogada_feita)
     );
 
-    edge_detector DetectorModo (
+    edge_detector DetectorSistema (
         .clock(clock),
         .reset(~s_reset_limpo),
-        .sinal(s_modo_corrigido),
-        .pulso(pulso_modo)
+        .sinal(s_sistema_corrigido),
+        .pulso(pulso_sistema)
+    );
+
+    edge_detector DetectorIniciar (
+        .clock(clock),
+        .reset(~s_reset_limpo),
+        .sinal(s_iniciar_corrigido),
+        .pulso(pulso_iniciar)
     );
 
     // 4. Registrador da Jogada

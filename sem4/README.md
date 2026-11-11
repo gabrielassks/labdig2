@@ -1,4 +1,4 @@
-# LiteralMente 2.0 — Semana 3: como rodar
+# LiteralMente 2.0 — Semana 4: como rodar
 
 O software é um único programa Python (`servidor.py`). Ele serve o jogo e o dashboard no navegador e, quando há placa, lê a FPGA pela serial. Não precisa de internet.
 
@@ -26,7 +26,7 @@ Há dois jeitos de rodar:
 
 ### 1. Instalar a dependência (uma vez)
 
-Abra o terminal (PowerShell ou Prompt) dentro da pasta `sem3` e rode:
+Abra o terminal (PowerShell ou Prompt) dentro da pasta `sem4` e rode:
 
 ```bat
 py -3 -m pip install -r requirements.txt
@@ -67,14 +67,14 @@ Dê dois cliques em **`ABRIR_DASHBOARD_WINDOWS.bat`**. Se o servidor já estiver
 ### 1. Instalar a dependência (uma vez)
 
 ```bash
-cd ~/labdig2/sem3
+cd ~/labdig2/sem4
 python3 -m pip install -r requirements.txt
 ```
 
 ### 2a. Rodar em simulação (sem placa)
 
 ```bash
-cd ~/labdig2/sem3
+cd ~/labdig2/sem4
 python3 servidor.py --mock
 ```
 
@@ -113,11 +113,12 @@ O WSL não enxerga USB sozinho. Para a bancada, **é mais simples usar o Windows
 
 | Tela | Teclas |
 |---|---|
-| Título | qualquer tecla `1`–`4`, `Enter` ou espaço |
-| Seleção de cartucho | `M` (ou setas) troca o modo; `1`–`4` começa |
-| Pergunta | `1`–`4` responde (ou clique na alternativa) |
-| Resultado da fase | qualquer tecla avança |
-| Fim de jogo | qualquer tecla volta à seleção de modo |
+| Insira o cartucho (tela inicial escura) | `I`, `Enter`, espaço ou clique (simula o botão iniciar) |
+| Título | `1`–`4`, `M`, `S`, `Enter`, espaço ou clique |
+| Seleção de cartucho | `M`, `V` ou setas trocam o modo; `1`–`4`, `S`, `Enter`, espaço (ou clique no selecionado) começam |
+| Pergunta | `1`–`4` responde (ou clique na alternativa); `M` interrompe a partida e volta ao título |
+| Resultado da fase | `P`, `1`–`4`, `Enter`, espaço ou clique avançam; `M` interrompe e volta ao título |
+| Fim de jogo | `1`–`4`, `M`, `S`, `Enter`, espaço ou clique voltam à seleção de modo |
 
 Outras teclas:
 
@@ -148,6 +149,7 @@ Com a FPGA conectada, o teclado não controla o jogo; só os botões da placa. O
 Abra o jogo direto numa tela, sem precisar jogar:
 
 ```
+http://localhost:8000/web/index.html?demo=titulo
 http://localhost:8000/web/index.html?demo=modo
 http://localhost:8000/web/index.html?demo=video
 http://localhost:8000/web/index.html?demo=pergunta
@@ -164,7 +166,7 @@ http://localhost:8000/web/dashboard.html?aba=progresso
 Da raiz do repositório (`labdig2`):
 
 ```bash
-python3 -m unittest discover -s sem3/testes -v
+python3 -m unittest discover -s sem4/testes -v
 ```
 
 ---

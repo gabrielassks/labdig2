@@ -13,6 +13,7 @@ module literalmente_circuito_tb;
     reg        reset;
     reg  [3:0] botoes;
     reg        botao_modo;
+    reg        botao_iniciar;
     reg        sensor_echo;
     wire       sensor_trigger;
     wire [6:0] sensor_db_estado;
@@ -37,6 +38,7 @@ module literalmente_circuito_tb;
     defparam DUT.FD.db3.DEBOUNCE_CNT = 10;
     defparam DUT.FD.db4.DEBOUNCE_CNT = 10;
     defparam DUT.FD.db5.DEBOUNCE_CNT = 10;
+    defparam DUT.FD.db6.DEBOUNCE_CNT = 10;
     defparam DUT.SENSOR_TIMER.PERIODO_CICLOS = 2000;
     defparam DUT.SENSOR.TIMEOUT_ECHO_CICLOS  = 500000;
 
@@ -45,6 +47,7 @@ module literalmente_circuito_tb;
         .reset            (reset),
         .botoes           (botoes),
         .botao_modo       (botao_modo),
+        .botao_iniciar    (botao_iniciar),
         .sensor_echo      (sensor_echo),
         .sensor_trigger   (sensor_trigger),
         .sensor_db_estado (sensor_db_estado),
@@ -109,6 +112,16 @@ module literalmente_circuito_tb;
         end
     endtask
 
+    // Task para pressionar e soltar o push button de iniciar / inserir cartucho (ativo em nivel baixo)
+    task pressionar_botao_iniciar;
+        begin
+            botao_iniciar = 1'b0;
+            #2000;
+            botao_iniciar = 1'b1;
+            #2000;
+        end
+    endtask
+
     // Task para responder ao pulso de trigger com um eco de duracao controlada
     task enviar_echo_cm(input integer cm);
         begin
@@ -127,6 +140,7 @@ module literalmente_circuito_tb;
         reset       = 1'b1;
         botoes      = 4'b1111;
         botao_modo  = 1'b1;
+        botao_iniciar = 1'b1;
         sensor_echo = 1'b0;
 
         $display("========================================================================");
@@ -232,6 +246,15 @@ module literalmente_circuito_tb;
 
         // 3.1 Sai da Tela Inicial para a Seleção de Modo ('M'), alterna para Modo Vídeos ('V') e inicia ('S')
         #600000; // Aguarda eventual transmissao anterior concluir
+        $display(" -> Tela escura (sem cartucho): estado UC=%0d (esperado: 16 = AGUARDA_CARTUCHO)", DUT.s_estado);
+        $display(" -> Pressionando botao de alternativa sem cartucho (esperado: nada transmitido, continua no estado 16)");
+        pressionar_botao(4'b0001);
+        #200000;
+        $display(" -> Estado UC=%0d (esperado: 16)", DUT.s_estado);
+        $display(" -> Pressionando botao de iniciar (esperado UART: 'I' -> Tela Inicial com a logo)");
+        pressionar_botao_iniciar();
+        #200000;
+        $display(" -> Estado UC=%0d (esperado: 0 = INICIAL)", DUT.s_estado);
         $display(" -> Pressionando botao na Tela Inicial para ir a Selecao de Modo (esperado UART: 'M' -> Modo Fotos)");
         pressionar_botao(4'b0001);
         #200000;
@@ -273,12 +296,14 @@ module literalmente_circuito_tb;
         $display(" -> Verificacao LED RGB Erro: leds_rgb=%b (esperado: 100), distancia_jogada=%03h (esperado: 150)",
                  leds_rgb, DUT.distancia_jogada);
 
-        // 3.5 Caso de borda: Jogada no Modo Decifrador de Indiretas sem leitura valida (logo apos reset -> 'R', 'M', 'S', '1D999\n')
+        // 3.5 Caso de borda: Jogada no Modo Decifrador de Indiretas sem leitura valida (logo apos reset -> 'R', 'I', 'M', 'S', '1D999\n')
         $display(" -> [Caso de Borda D999 + Modo Decifrador de Indiretas] Acionando Reset e jogando (Gabarito Rodada 0 = 4'b1000 -> Botao 4)");
         reset = 1'b0;
         #1000;
         reset = 1'b1;
         #250000; // Aguarda envio do 'R' de boot concluir
+        pressionar_botao_iniciar(); // Envia 'I' (sai da tela escura para a Tela Inicial)
+        #250000; // Aguarda envio do 'I' concluir
         pressionar_botao(4'b0001); // Envia 'M' (entra em SELECAO_MODO com Decifrador de Indiretas selecionado, modo_jogo=0)
         #250000; // Aguarda envio do 'M' concluir
         pressionar_botao(4'b0001); // Envia 'S' (inicia partida em Modo Decifrador de Indiretas)

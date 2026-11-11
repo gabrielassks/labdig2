@@ -9,7 +9,7 @@ Recursos:
    -> Dashboard: http://localhost:8000/web/dashboard.html
 2. Servidor WebSocket RFC 6455 integrado na porta 8765 (sem precisar de pip install websockets!)
 3. Leitura Serial Inteligente (115200 baud, 8N1):
-   - Separa eventos de 1 caractere ('M', 'V', 'S', '1', '0', 'P', 'F', 'R') do pacote 'Dxxx\\r\\n'
+   - Separa eventos de 1 caractere ('R', 'I', 'M', 'V', 'S', '1', '0', 'P', 'F') do pacote 'Dxxx\\r\\n'
      do sensor HC-SR04.
    - Evita que os digitos '0' e '1' dentro de 'D015' sejam interpretados como Erro ou Acerto!
    - Calcula o peso de confianca (RF2 - Figura 10: <30cm -> 2.0x, <60cm -> 1.5x, >=60cm -> 1.0x)
@@ -348,9 +348,10 @@ class RegistroPartidas:
             self._fechar_rodada_pendente()
             self._log("F")
             salvo = self._salvar("completa")
-        elif ch == "R":
-            self._log("R")
+        elif ch in ("R", "I"):
+            self._log(ch)
             salvo = self._salvar("interrompida")
+            self.modo = "FOTO"
         return salvo
 
     def distancia(self, codigo_3dig: str):
@@ -571,7 +572,7 @@ async def finalizar_pacote_distancia(codigo_3dig: str):
 
 async def processar_fluxo_caracteres(texto: str):
     """
-    Processa os caracteres vindos da FPGA (ex: 'S', '1D025\\n', '0D015\\n', 'P', 'F', 'R').
+    Processa os caracteres vindos da FPGA (ex: 'R', 'I', 'S', '1D025\\n', '0D015\\n', 'P', 'F').
     Garante que 'D025' seja agrupado e enviado como um unico comando 'D025' ao navegador,
     sem disparar '0' (Erro) ou '1' (Acerto) por engano!
     """
@@ -598,8 +599,8 @@ async def processar_fluxo_caracteres(texto: str):
         if ch == "D":
             estado_dist = True
             buffer_dist = ""
-        elif ch in ("M", "V", "S", "1", "0", "P", "F", "R"):
-            if ch in ("M", "V", "S", "R"):
+        elif ch in ("M", "V", "S", "1", "0", "P", "F", "R", "I"):
+            if ch in ("M", "V", "S", "R", "I"):
                 rodada_atual = 1
                 pontuacao_total = 0
                 ultimo_veredito = None
@@ -616,7 +617,8 @@ async def processar_fluxo_caracteres(texto: str):
                 "0": "ERRO (Resposta Incorreta)",
                 "P": f"PRÓXIMA RODADA (Rodada {rodada_atual}/7)",
                 "F": f"FIM DE JOGO (Pontuação Final: {pontuacao_total} pts)",
-                "R": "RESET GLOBAL",
+                "R": "RESET GLOBAL (tela escura: insira o cartucho)",
+                "I": "TELA TÍTULO (cartucho inserido ou reset de partida pelo botão de sistema)",
             }
             print(f"🎮 [Evento Jogo] FPGA enviou: '{ch}' -> {nomes.get(ch, ch)}")
             if registro is not None:

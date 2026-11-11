@@ -1,14 +1,24 @@
-# Teste isolado da comunicacao serial do SEM2
+# Teste isolado da comunicacao serial (SEM4)
 
-O SEM2 transmite pela UART em **115200 baud, 8N1**. Os nomes dos modulos e arquivos do transmissor correspondem a esse formato.
+O circuito transmite pela UART em **115200 baud, 8N1**. Os nomes dos modulos e arquivos do transmissor correspondem a esse formato.
 
-O protocolo emitido pela FPGA usa eventos de um caractere (`S`, `1`, `0`, `P`, `F`, `R`). Quando ha resposta, a FPGA envia tambem a distancia, por exemplo `1D015\r\n`. O final CR+LF retorna a primeira coluna e avanca a linha no Tera Term.
+O protocolo emitido pela FPGA usa eventos de um caractere:
+
+- `R`: reset (mantem na tela escura inicial, aguardando o cartucho)
+- `I`: tela de titulo (`botao_iniciar` ao inserir o cartucho na tela escura, ou `botao_sistema` ao interromper uma partida em andamento)
+- `M` / `V`: selecao de modo (`M` = Fotos / Decifrador de Indiretas, `V` = Videos / Detetive Vocal)
+- `S`: inicio da partida
+- `1` / `0`: resposta correta ou incorreta; logo depois a FPGA envia a distancia, por exemplo `1D015\r\n` (`D999` indica timeout)
+- `P`: proxima rodada
+- `F`: fim de jogo
+
+O final CR+LF retorna a primeira coluna e avanca a linha no Tera Term.
 
 ## Projeto e reset
 
 Abra `quartus/literalmente_circuito.qpf`: o `.qsf` aponta para os fontes atuais em `verilogs/`. O arquivo `.qar` contem copias antigas; restaura-lo nao aplica as alteracoes dos fontes atuais.
 
-A entrada fisica `reset` e ativa em nivel baixo: 0 mantem o jogo e a UART em reset; 1 libera o funcionamento. Se o SW0 estiver conectado a essa entrada, mantenha-o em 1 e pulse 0 para reiniciar. Ao liberar o reset, o jogo envia `R`.
+A entrada fisica `reset` e ativa em nivel baixo: 0 mantem o jogo e a UART em reset; 1 libera o funcionamento. Se o SW0 estiver conectado a essa entrada, mantenha-o em 1 e pulse 0 para reiniciar. Ao liberar o reset, o jogo envia `R` e aguarda o pressionamento de `botao_iniciar` (tambem ativo em nivel baixo), que envia `I` para abrir a tela de titulo.
 
 ## Diagnostico na placa sem botoes nem sensor
 

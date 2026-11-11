@@ -17,7 +17,8 @@ EVENTOS = {
     "0": "resposta incorreta",
     "P": "proxima rodada",
     "F": "fim de jogo",
-    "R": "reset",
+    "R": "reset (tela escura: insira o cartucho)",
+    "I": "tela titulo (cartucho inserido ou reset de partida pelo botao de sistema)",
 }
 
 

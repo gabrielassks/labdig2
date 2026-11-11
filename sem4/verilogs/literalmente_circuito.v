@@ -2,7 +2,8 @@ module literalmente_circuito (
     input        clock,
     input        reset,
     input  [3:0] botoes,
-    input        botao_modo, // Push button seletor de modo (ativo em nível baixo)
+    input        botao_sistema, // Push button de sistema / modo (ativo em nível baixo)
+    input        botao_iniciar, // Push button de iniciar / inserir cartucho (ativo em nível baixo)
     input        sensor_echo,
     output       sensor_trigger,
     output       sensor_pronto,
@@ -18,14 +19,21 @@ module literalmente_circuito (
     output [3:0] leds
 );
 
-    wire jogada_feita_w, pulso_modo_w, modo_jogo_w, acertou_w, fim_w, limpa_w, registra_w, zera_rod_w, conta_rod_w, tx_partida_w;
-    wire [3:0] s_estado, s_jogada, s_rodada, s_gab;
+    wire jogada_feita_w, pulso_sistema_w, pulso_iniciar_w, modo_jogo_w, acertou_w, fim_w, limpa_w, registra_w, zera_rod_w, conta_rod_w, tx_partida_w;
+    wire [4:0] s_estado; // 5 bits: estados AGUARDA_CARTUCHO (16) e ENVIA_CARTUCHO (17)
+    wire [3:0] s_jogada, s_rodada, s_gab;
     wire [7:0] s_tx_ascii;
     wire [3:0] sensor_estado_fsm; // Codigo binario de 4 bits da FSM (interno)
     wire [11:0] distancia_atual;
     wire medir_sensor;
     // Echo chega assincronamente do HC-SR04: sincronizador de dois FF.
     reg echo_ff1, echo_ff2;
+    reg [11:0] distancia_jogada;
+    reg [11:0] ultima_distancia_valida;
+    reg pronto_anterior;
+    wire reset_limpo;
+    wire reset_sensor = reset_limpo;
+    
     always @(posedge clock or posedge reset_sensor) begin
         if (reset_sensor) begin
             echo_ff1 <= 1'b0;
@@ -35,24 +43,21 @@ module literalmente_circuito (
             echo_ff2 <= echo_ff1;
         end
     end
-    reg [11:0] distancia_jogada;
-    reg [11:0] ultima_distancia_valida;
-    reg pronto_anterior;
-    wire reset_sensor = reset_limpo;
-    wire reset_limpo;
     
     datapath FD (
         .clock(clock), 
         .reset(reset), 
         .botoes_fisicos(botoes),
-        .botao_modo(botao_modo),
+        .botao_sistema(botao_sistema),
+        .botao_iniciar(botao_iniciar),
         .modo_jogo(modo_jogo_w),
         .limpaR(limpa_w), 
         .registraR(registra_w),
         .zera_rodada(zera_rod_w), 
         .conta_rodada(conta_rod_w),
         .jogada_feita(jogada_feita_w), 
-        .pulso_modo(pulso_modo_w),
+        .pulso_sistema(pulso_sistema_w),
+        .pulso_iniciar(pulso_iniciar_w),
         .acertou(acertou_w), 
         .fim_de_jogo(fim_w),
         .db_jogada(s_jogada),
@@ -66,7 +71,8 @@ module literalmente_circuito (
         .clock(clock), 
         .reset(reset_limpo), 
         .jogada_feita(jogada_feita_w),
-        .pulso_modo(pulso_modo_w),
+        .pulso_sistema(pulso_sistema_w),
+        .pulso_iniciar(pulso_iniciar_w),
         .acertou(acertou_w), 
         .fim_de_jogo(fim_w), 
         .leds_rgb(leds_rgb),
@@ -124,7 +130,8 @@ module literalmente_circuito (
         .display(sensor_db_estado)
     );
 
-    hexa7seg HEX_ESTADO   (.hexa(s_estado), .display(db_estado));
+    // Estado da UC com 5 bits: decodificador estado7seg (0-F e 10-1F)
+    estado7seg HEX_ESTADO (.estado(s_estado), .display(db_estado));
     hexa7seg HEX_USER     (.hexa(s_jogada), .display(db_user));
     hexa7seg HEX_GAB      (.hexa(s_gab),    .display(db_gab));
     hexa7seg HEX_RODADA   (.hexa(s_rodada), .display(db_endereco));
