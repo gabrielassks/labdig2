@@ -3,6 +3,7 @@ module control_unit (
     input        reset,
     input        jogada_feita,
     input        pulso_modo,          // Pulso do botão seletor de modo
+    input        pulso_iniciar,       // Pulso do botão de iniciar (insere o cartucho)
     input        acertou,
     input        fim_de_jogo,
     
@@ -14,28 +15,30 @@ module control_unit (
     output reg       modo_jogo,           // 0 = Modo Fotos (padrão), 1 = Modo Vídeos
     output reg       transmite_resultado, // Gatilho (partida) para a UART
     output reg [7:0] tx_dados_ascii,      // Dado enviado para a UART (8 bits)
-    output reg [3:0] db_estado
+    output reg [4:0] db_estado
 );
 
-    // Declaração dos estados (4 bits)
-    parameter INICIAL        = 4'd0,
-              ENVIA_INICIO   = 4'd1,
-              ESPERA         = 4'd2,
-              REGISTRA       = 4'd3,
-              VALIDACAO      = 4'd4,
-              ENVIA_RESPOSTA = 4'd5,
-              ENVIA_MODO     = 4'd6,
-              ACERTO         = 4'd7,
-              ERRO           = 4'd8,
-              ENVIA_FIM      = 4'd9,
-              AVANCA         = 4'd10,
-              ENVIA_PROX     = 4'd11,
-              FIM            = 4'd12,
-              ENVIA_RESET    = 4'd13,
-              BOOT           = 4'd14,
-              SELECAO_MODO   = 4'd15;
+    // Declaração dos estados (5 bits: os 16 códigos de 4 bits já estavam ocupados)
+    parameter INICIAL          = 5'd0,
+              ENVIA_INICIO     = 5'd1,
+              ESPERA           = 5'd2,
+              REGISTRA         = 5'd3,
+              VALIDACAO        = 5'd4,
+              ENVIA_RESPOSTA   = 5'd5,
+              ENVIA_MODO       = 5'd6,
+              ACERTO           = 5'd7,
+              ERRO             = 5'd8,
+              ENVIA_FIM        = 5'd9,
+              AVANCA           = 5'd10,
+              ENVIA_PROX       = 5'd11,
+              FIM              = 5'd12,
+              ENVIA_RESET      = 5'd13,
+              BOOT             = 5'd14,
+              SELECAO_MODO     = 5'd15,
+              AGUARDA_CARTUCHO = 5'd16,  // Tela escura: "insira o cartucho para iniciar"
+              ENVIA_CARTUCHO   = 5'd17;  // Transmite 'I' (cartucho inserido -> tela com a logo)
 
-    reg [3:0] Eatual, Eprox;
+    reg [4:0] Eatual, Eprox;
 
     // -------------------------------------------------------------------------
     // Memória de Estado
@@ -53,6 +56,10 @@ module control_unit (
             // Acordando do Reset
             BOOT:           Eprox = ENVIA_RESET; 
             
+            // Tela escura (sem cartucho): somente o botão de iniciar leva à Tela Inicial (Logo)
+            AGUARDA_CARTUCHO: Eprox = pulso_iniciar ? ENVIA_CARTUCHO : AGUARDA_CARTUCHO;
+            ENVIA_CARTUCHO:   Eprox = INICIAL;
+
             // Tela Inicial (Logo): qualquer botão de alternativa leva à tela de Seleção de Modo
             INICIAL:        Eprox = jogada_feita ? ENVIA_MODO : INICIAL;
             ENVIA_MODO:     Eprox = SELECAO_MODO;
@@ -82,7 +89,7 @@ module control_unit (
             
             // Fim de Jogo: qualquer botão joga novamente voltando à Seleção de Modo
             FIM:            Eprox = jogada_feita ? ENVIA_MODO : FIM;
-            ENVIA_RESET:    Eprox = INICIAL;
+            ENVIA_RESET:    Eprox = AGUARDA_CARTUCHO; // Após o reset, aguarda o cartucho (botão iniciar)
             
             default:        Eprox = BOOT;
         endcase
@@ -97,6 +104,10 @@ module control_unit (
             tx_dados_ascii <= 8'd82; // Caractere 'R' pronto no reset
         end else begin
             case (Eatual)
+                AGUARDA_CARTUCHO: begin
+                    if (pulso_iniciar) tx_dados_ascii <= 8'd73; // Caractere 'I' (cartucho inserido)
+                end
+
                 INICIAL: begin
                     if (jogada_feita) begin
                         modo_jogo      <= 1'b0;  // Tela de modo sempre inicia com Fotos (0) selecionado
@@ -147,6 +158,14 @@ module control_unit (
         case (Eatual)
             BOOT: begin
                 // Fica em repouso por 1 clock garantindo que o módulo TX ligou antes de mandar sinal
+            end
+            AGUARDA_CARTUCHO: begin
+                limpaR = 1;
+                zera_rodada = 1;
+                leds_rgb = 3'b000; // Apagado (tela escura)
+            end
+            ENVIA_CARTUCHO: begin
+                transmite_resultado = 1;
             end
             INICIAL: begin
                 limpaR = 1;
