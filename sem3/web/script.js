@@ -1,15 +1,27 @@
 /**
- * LiteralMente 2.0 - Javascript Logic (Semana 2 - Sensor HC-SR04 + Pontuação Ponderada RF2 + UART)
+ * LiteralMente 2.0 - Logica do jogo (Semana 3)
+ * Selecao de modos (M/V) + Sensor HC-SR04 + Pontuacao Ponderada (RF2) + Barra de Energia (RF3)
+ *
+ * Protocolo recebido da FPGA (ou do simulador), via servidor.py -> WebSocket:
+ *   'M' / 'V'  tela de selecao (Decifrador de Indiretas / Detetive Vocal)
+ *   'S'        inicio da partida            '1' / '0'  acerto / erro
+ *   'Dxxx'     distancia em cm (999 = timeout)
+ *   'P'        proxima fase   'F' fim de jogo   'R' reset
+ *
+ * No modo simulacao, as respostas do teclado/mouse tambem viajam pelo WebSocket
+ * ('1Dxxx', '0Dxxx', 'P', 'F'), pelo mesmo caminho da FPGA, para que o servidor
+ * registre a partida. Sem servidor (arquivo aberto direto), tudo roda localmente.
  */
-console.log("🚀 LiteralMente 2.0 (Semana 2) carregado!");
+console.log("LiteralMente 2.0 (Semana 3) carregado.");
 
+const stage = document.getElementById('stage');
 const screens = {
     start: document.getElementById('screen-start'),
     mode: document.getElementById('screen-mode'),
     question: document.getElementById('screen-question'),
-    feedback: document.getElementById('screen-feedback'),
     end: document.getElementById('screen-end')
 };
+const feedbackOverlay = document.getElementById('feedback');
 
 const videoPlayer = document.getElementById('question-video');
 const imagePlayer = document.getElementById('question-image');
@@ -25,18 +37,29 @@ let correctAnswersCount = 0;
 let totalPlaysCount = 0;
 let weightedScoreTotal = 0;
 let isAnimating = false;
-let currentScreen = 'start';
+let currentScreen = 'start';  // 'start' | 'mode' | 'question' | 'feedback' | 'end'
 let videoLoopTimeout = null;
 
 // Estado do Sensor HC-SR04 (RF1) e Pontuação Ponderada (RF2)
 let ultimaDistanciaCm = null;
 let UltimoCodigoDistancia = "---";
-let historicoDistanciasFases = [];
+let historicoFases = [];      // [{acertou, distancia, codigo, peso, pontos}]
 let ws = null;
 let modoHardware = "MOCK";
+let wsConectado = false;
 let recebendoDistanciaDaRodada = false;
 let ultimoResultadoRodada = null; // true (acerto), false (erro), ou null
 let pontuacaoRodadaContabilizada = false;
+let aguardandoResposta = false;   // evita enviar duas respostas na mesma fase
+let aguardandoAvanco = false;     // evita enviar dois 'P'
+
+// Componentes visuais
+let medidorHud = null;
+let medidorFim = null;
+let medidorFps = null;
+
+const NOMES_MODO = { FOTO: 'Decifrador de Indiretas', VIDEO: 'Detetive Vocal' };
+const TRANSICAO_MS = 300; // mesmo valor de ATRASO_TRANSICAO_MS no servidor.py
 
 // Fallback CSV - Modo Vídeos (Caso fetch local falhe por causa de CORS)
 const fallbackCSVVideo = `id_fase,entonacao,caminho_video,alt_1,alt_2,alt_3,alt_4,gabarito
@@ -119,97 +142,75 @@ async function initDatabase() {
     dbQuestions = modoSelecionado === 'VIDEO' ? dbQuestionsVideo : dbQuestionsFoto;
 }
 
+/**
+ * Troca de tela. 'feedback' nao e uma tela separada: abre a sobreposicao
+ * por cima da tela de pergunta (o medidor de energia continua visivel).
+ */
 function transitionTo(screenName) {
     isAnimating = true;
     currentScreen = screenName;
+    stage.dataset.tela = screenName;
 
-    Object.values(screens).forEach(screen => screen.classList.remove('active'));
-
-    const newScreen = screens[screenName];
-    if (newScreen) {
-        newScreen.classList.add('active');
-    }
+    const secao = screenName === 'feedback' ? 'question' : screenName;
+    Object.entries(screens).forEach(([nome, el]) => el.classList.toggle('active', nome === secao));
+    feedbackOverlay.classList.toggle('aberto', screenName === 'feedback');
 
     setTimeout(() => {
         isAnimating = false;
-    }, 600);
+    }, TRANSICAO_MS);
 }
 
 const PONTUACAO_MAXIMA_PARTIDA = 140; // 7 fases * 20 XP max (peso 2.0x)
+// Limiares de nível = marcas do medidor (blocos 5, 10 e 15 de 20) = servidor.py (NIVEIS)
+const LIMIARES_NIVEL = [35, 70, 105];
 
 function obterNivelBarraPontuacao(xpTotal) {
-    if (xpTotal >= 120) return { nivel: 4, rotulo: 'NV. 4 MAX', titulo: 'Mestre da Prosódia' };
-    if (xpTotal >= 80)  return { nivel: 3, rotulo: 'NV. 3', titulo: 'Comunicador Confiante' };
-    if (xpTotal >= 40)  return { nivel: 2, rotulo: 'NV. 2', titulo: 'Observador Atento' };
+    if (xpTotal >= 105) return { nivel: 4, rotulo: 'NV. 4', titulo: 'Mestre da Prosódia' };
+    if (xpTotal >= 70)  return { nivel: 3, rotulo: 'NV. 3', titulo: 'Comunicador Confiante' };
+    if (xpTotal >= 35)  return { nivel: 2, rotulo: 'NV. 2', titulo: 'Observador Atento' };
     return { nivel: 1, rotulo: 'NV. 1', titulo: 'Explorador Iniciante' };
 }
 
 /**
- * Atualiza e anima a Barra de Pontuação estilo RPG (RF3 / Figura 2 / Figura 4 do PDF)
- * Equivalente a PC_animar_barra_de_pontuacao(pts_rodada, peso_confianca)
+ * Atualiza e anima a Barra de Pontuação estilo RPG (RF3).
+ * Equivalente a PC_animar_barra_de_pontuacao(pts_rodada, peso_confianca):
+ * o medidor de energia do rodapé enche bloco a bloco.
  */
-function animarBarraDePontuacao(ptsRodada = 0, pesoConfianca = 1.0, nivelTexto = 'Aguardando leitura do sensor...') {
-    const pct = Math.min(100, Math.round((weightedScoreTotal / PONTUACAO_MAXIMA_PARTIDA) * 100));
+function animarBarraDePontuacao(ptsRodada = 0, pesoConfianca = 1.0, nivelTexto = '') {
     const infoNivel = obterNivelBarraPontuacao(weightedScoreTotal);
 
-    // 1. Barra Vertical na Tela de Pergunta (Figura 4 do PDF)
-    const vFill = document.getElementById('rpg-vertical-fill');
-    const vScore = document.getElementById('rpg-vertical-score');
-    const vLvl = document.getElementById('rpg-level-badge');
-    const vMult = document.getElementById('rpg-vertical-mult');
-    const vBar = document.getElementById('rpg-vertical-progressbar');
+    if (medidorHud) medidorHud.definir(weightedScoreTotal, ptsRodada > 0);
+    setTexto('rpg-level-badge', infoNivel.rotulo);
+    setTexto('rpg-vertical-score', `${weightedScoreTotal}/${PONTUACAO_MAXIMA_PARTIDA}`);
+    setTexto('rpg-vertical-mult', `×${pesoConfianca.toFixed(1)}`);
 
-    if (vFill) {
-        vFill.style.height = `${pct}%`;
-        if (ptsRodada > 0) {
-            vFill.classList.add('pulse-bonus');
-            setTimeout(() => vFill.classList.remove('pulse-bonus'), 900);
-        }
-    }
-    if (vScore) vScore.textContent = `${weightedScoreTotal}`;
-    if (vLvl) vLvl.textContent = infoNivel.rotulo;
-    if (vMult) vMult.textContent = `${pesoConfianca.toFixed(1)}x`;
-    if (vBar) vBar.setAttribute('aria-valuenow', String(weightedScoreTotal));
+    // Tela de fim de jogo (PC_exibir_resumo_e_barra_final)
+    setTexto('end-rpg-level', infoNivel.rotulo);
+    setTexto('end-rpg-rank', infoNivel.titulo);
+    setTexto('end-rpg-total-label', `${weightedScoreTotal}/${PONTUACAO_MAXIMA_PARTIDA} XP`);
 
-    // 2. Barra Horizontal Animada na Tela de Feedback (RF3 / Figura 2 do PDF)
-    const fFill = document.getElementById('feedback-rpg-fill');
-    const fLvl = document.getElementById('feedback-rpg-level');
-    const fGain = document.getElementById('feedback-rpg-gain');
-    const fConf = document.getElementById('feedback-rpg-confidence-label');
-    const fTotal = document.getElementById('feedback-rpg-total-label');
+    if (nivelTexto) console.log(`[Barra] ${nivelTexto}`);
+}
 
-    if (fFill) fFill.style.width = `${pct}%`;
-    if (fLvl) fLvl.textContent = infoNivel.rotulo;
-    if (fGain) {
-        fGain.textContent = ptsRodada > 0 ? `+${ptsRodada} XP (${pesoConfianca.toFixed(1)}x)` : `+0 XP`;
-        fGain.classList.toggle('gain-zero', ptsRodada === 0);
-    }
-    if (fConf) fConf.textContent = nivelTexto;
-    if (fTotal) fTotal.textContent = `${weightedScoreTotal} / ${PONTUACAO_MAXIMA_PARTIDA} XP (${pct}%)`;
-
-    // 3. Barra de Resumo Final na Tela de Fim de Jogo (PC_exibir_resumo_e_barra_final)
-    const eFill = document.getElementById('end-rpg-fill');
-    const eLvl = document.getElementById('end-rpg-level');
-    const eRank = document.getElementById('end-rpg-rank');
-    const eTotal = document.getElementById('end-rpg-total-label');
-
-    if (eFill) eFill.style.width = `${pct}%`;
-    if (eLvl) eLvl.textContent = infoNivel.rotulo;
-    if (eRank) eRank.textContent = infoNivel.titulo;
-    if (eTotal) eTotal.textContent = `${weightedScoreTotal} / ${PONTUACAO_MAXIMA_PARTIDA} XP (${pct}%)`;
+function setTexto(id, texto) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = texto;
 }
 
 function atualizarIndicadorFaseHUD() {
-    const el = document.getElementById('hud-phase-indicator');
-    if (el) {
-        const total = dbQuestions.length || 7;
-        const atual = Math.min(currentQuestionIndex + 1, total);
-        el.textContent = `Fase ${atual}/${total}`;
+    const total = dbQuestions.length || 7;
+    const atual = Math.min(currentQuestionIndex + 1, total);
+    setTexto('hud-phase-indicator', `${atual}/${total}`);
+    const diamantes = document.getElementById('hud-diamantes');
+    if (diamantes) {
+        diamantes.replaceChildren();
+        for (let i = 0; i < total; i++) {
+            const d = document.createElement('span');
+            d.className = 'diamante' + (i < currentQuestionIndex ? ' feito' : i === currentQuestionIndex ? ' atual' : '');
+            diamantes.appendChild(d);
+        }
     }
-    const scoreEl = document.getElementById('hud-score-value');
-    if (scoreEl) {
-        scoreEl.textContent = `${weightedScoreTotal} pts`;
-    }
+    setTexto('hud-modo-nome', NOMES_MODO[modoSelecionado].toUpperCase());
 }
 
 /**
@@ -220,18 +221,22 @@ function atualizarIndicadorFaseHUD() {
  */
 function calcularPesoConfianca(distanciaCm) {
     if (distanciaCm === null || isNaN(distanciaCm) || distanciaCm >= 999) {
-        return { peso: 1.0, nivelTexto: 'Baixa confiança (1.0x · Timeout)', classe: 'conf-low', pct: 20 };
+        return { peso: 1.0, nivelTexto: 'Sem leitura (timeout)', nivel: 0 };
     }
-    if (distanciaCm < 30) {
-        const pct = Math.max(75, Math.min(100, 100 - Math.max(0, distanciaCm - 5)));
-        return { peso: 2.0, nivelTexto: 'Alta confiança (2.0x)', classe: 'conf-high', pct };
-    } else if (distanciaCm < 60) {
-        return { peso: 1.5, nivelTexto: 'Média confiança (1.5x)', classe: 'conf-med', pct: 60 };
-    } else {
-        return { peso: 1.0, nivelTexto: 'Baixa confiança (1.0x)', classe: 'conf-low', pct: 30 };
-    }
+    if (distanciaCm < 30) return { peso: 2.0, nivelTexto: 'Alta confiança', nivel: 3 };
+    if (distanciaCm < 60) return { peso: 1.5, nivelTexto: 'Média confiança', nivel: 2 };
+    return { peso: 1.0, nivelTexto: 'Baixa confiança', nivel: 1 };
 }
 
+function atualizarSensorHUD(cm, codigo) {
+    const info = calcularPesoConfianca(cm);
+    const prox = document.getElementById('hud-prox');
+    if (prox) prox.dataset.nivel = String(info.nivel);
+    setTexto('hud-distance-value', cm === null ? (codigo === '---' ? '-- cm' : 'SEM ECO') : `${cm} cm`);
+    setTexto('rpg-vertical-mult', `×${info.peso.toFixed(1)}`);
+}
+
+/** Soma os pontos da rodada quando o veredito ('1'/'0') e a distância (Dxxx) já chegaram. */
 function consolidarPontuacaoDaRodada() {
     if (pontuacaoRodadaContabilizada || ultimoResultadoRodada === null || !recebendoDistanciaDaRodada) {
         return;
@@ -242,109 +247,69 @@ function consolidarPontuacaoDaRodada() {
     const pontosRodada = ultimoResultadoRodada ? Math.round(10 * peso) : 0;
     weightedScoreTotal += pontosRodada;
 
-    const scoreEl = document.getElementById('hud-score-value');
-    if (scoreEl) {
-        scoreEl.textContent = `${weightedScoreTotal} pts`;
+    const gain = document.getElementById('feedback-rpg-gain');
+    if (gain) {
+        gain.textContent = `+${pontosRodada} XP`;
+        gain.classList.remove('sobe');
+        void gain.offsetWidth;
+        gain.classList.add('sobe');
+    }
+    const info = document.getElementById('feedback-distance-info');
+    if (info) {
+        info.replaceChildren();
+        if (ultimaDistanciaCm === null) {
+            info.append('Sensor sem leitura nesta resposta · ', negrito(`×${peso.toFixed(1)}`));
+        } else {
+            info.append('Você respondeu a ', negrito(`${ultimaDistanciaCm} cm`), ` · ${nivelTexto.toUpperCase()} `, negrito(`×${peso.toFixed(1)}`));
+        }
     }
 
-    const distStr = ultimaDistanciaCm === null ? `Timeout (${UltimoCodigoDistancia})` : `${ultimaDistanciaCm} cm (${UltimoCodigoDistancia})`;
-    const feedbackInfo = document.getElementById('feedback-distance-info');
-    if (feedbackInfo) {
-        feedbackInfo.textContent = `📏 ${distStr} — ${nivelTexto} → +${pontosRodada} pts (Total: ${weightedScoreTotal} pts)`;
-    }
+    animarBarraDePontuacao(pontosRodada, peso,
+        `${UltimoCodigoDistancia} · ${nivelTexto} → +${pontosRodada} XP (total ${weightedScoreTotal})`);
 
-    animarBarraDePontuacao(
-        pontosRodada,
+    historicoFases[currentQuestionIndex] = {
+        acertou: ultimoResultadoRodada,
+        distancia: ultimaDistanciaCm,
+        codigo: UltimoCodigoDistancia,
         peso,
-        ultimoResultadoRodada
-            ? `${distStr} · ${nivelTexto} → Bônus aplicado!`
-            : `${distStr} · Resposta incorreta (+0 XP)`
-    );
+        pontos: pontosRodada
+    };
+}
 
-    historicoDistanciasFases[currentQuestionIndex] =
-        `Fase ${currentQuestionIndex + 1}: ${distStr} · ${peso.toFixed(1)}x · +${pontosRodada} pts`;
+function negrito(texto) {
+    const b = document.createElement('strong');
+    b.textContent = texto;
+    return b;
 }
 
 /**
- * Atualiza o HUD de distância do sensor HC-SR04 (RF1) e confiança (RF2) na fase atual e no feedback
+ * Pacote Dxxx do sensor HC-SR04 (RF1). Como na FPGA, a distância só pertence à
+ * rodada quando chega depois do veredito; antes disso apenas atualiza o HUD.
  */
 function registrarRecebimentoDistancia(codigoD) {
-    // codigoD vem no formato "D015", "D030", "D999", etc.
-    UltimoCodigoDistancia = codigoD;
-    recebendoDistanciaDaRodada = true;
     const digitos = codigoD.substring(1);
+    const cm = (digitos === '999' || isNaN(parseInt(digitos, 10))) ? null : parseInt(digitos, 10);
 
-    const hudVal = document.getElementById('hud-distance-value');
-    const hudBadge = document.getElementById('hud-confidence-badge');
-    const hudBar = document.getElementById('hud-confidence-bar');
-    const phaseText = document.getElementById('phase-distance-text');
-    const feedbackInfo = document.getElementById('feedback-distance-info');
-    const logEl = document.getElementById('mock-serial-log');
+    setTexto('mock-serial-log', `UART RX: ${codigoD} (fase ${currentQuestionIndex + 1})`);
+    atualizarSensorHUD(cm, codigoD);
 
-    if (logEl) {
-        logEl.textContent = `UART RX: pacote ${codigoD} recebido na Fase ${currentQuestionIndex + 1}`;
-    }
+    if (ultimoResultadoRodada === null || pontuacaoRodadaContabilizada) return;
 
-    hudBadge.classList.remove('conf-high', 'conf-med', 'conf-low');
-
-    if (digitos === '999' || isNaN(parseInt(digitos, 10))) {
-        ultimaDistanciaCm = null;
-        const infoConf = calcularPesoConfianca(null);
-        hudVal.textContent = `TIMEOUT (${codigoD})`;
-        hudBadge.textContent = infoConf.nivelTexto;
-        hudBadge.classList.add(infoConf.classe);
-        hudBar.style.width = `${infoConf.pct}%`;
-        if (phaseText) phaseText.textContent = `Timeout (${codigoD})`;
-        if (feedbackInfo && ultimoResultadoRodada === null) {
-            feedbackInfo.textContent = `📏 Sensor HC-SR04 na Fase ${currentQuestionIndex + 1}: Timeout (${codigoD}) — ${infoConf.nivelTexto}`;
-        }
-        if (ultimoResultadoRodada === null) {
-            historicoDistanciasFases[currentQuestionIndex] = `Fase ${currentQuestionIndex + 1}: Timeout (${codigoD})`;
-        }
-        consolidarPontuacaoDaRodada();
-        return;
-    }
-
-    const cm = parseInt(digitos, 10);
+    UltimoCodigoDistancia = codigoD;
     ultimaDistanciaCm = cm;
-
-    hudVal.textContent = `${cm} cm (${codigoD})`;
-
-    // Classificação de confiança e multiplicador (RF1 / RF2 - Semana 2)
-    const { peso, nivelTexto, classe, pct } = calcularPesoConfianca(cm);
-
-    hudBadge.textContent = nivelTexto;
-    hudBadge.classList.add(classe);
-    hudBar.style.width = `${pct}%`;
-
-    const vMult = document.getElementById('rpg-vertical-mult');
-    if (vMult) vMult.textContent = `${peso.toFixed(1)}x`;
-
-    if (phaseText) {
-        phaseText.textContent = `${cm} cm (${codigoD})`;
-    }
-    if (feedbackInfo && ultimoResultadoRodada === null) {
-        feedbackInfo.textContent = `📏 Distância recebida na Fase ${currentQuestionIndex + 1}: ${cm} cm (${codigoD}) — ${nivelTexto}`;
-    }
-    if (ultimoResultadoRodada === null) {
-        historicoDistanciasFases[currentQuestionIndex] = `Fase ${currentQuestionIndex + 1}: ${cm} cm (${codigoD})`;
-    }
-
+    recebendoDistanciaDaRodada = true;
     consolidarPontuacaoDaRodada();
 }
 
 function atualizarUISelecaoModo() {
     const cardFoto = document.getElementById('mode-card-foto');
     const cardVideo = document.getElementById('mode-card-video');
-    const statusFoto = document.getElementById('mode-status-foto');
-    const statusVideo = document.getElementById('mode-status-video');
-
     const isFoto = (modoSelecionado === 'FOTO');
 
     if (cardFoto) cardFoto.classList.toggle('selected', isFoto);
     if (cardVideo) cardVideo.classList.toggle('selected', !isFoto);
-    if (statusFoto) statusFoto.textContent = isFoto ? 'SELECIONADO' : 'DISPONÍVEL';
-    if (statusVideo) statusVideo.textContent = !isFoto ? 'SELECIONADO' : 'DISPONÍVEL';
+    setTexto('mode-status-foto', isFoto ? 'SELECIONADO' : 'DISPONÍVEL');
+    setTexto('mode-status-video', !isFoto ? 'SELECIONADO' : 'DISPONÍVEL');
     screens.question?.classList.toggle('layout-video-side', !isFoto);
 }
 
@@ -365,42 +330,43 @@ function alternarModo() {
     selecionarModo(proximoModo);
 }
 
-function irParaSelecaoModo(modoInicial = 'FOTO') {
-    if (videoLoopTimeout) clearTimeout(videoLoopTimeout);
-    videoPlayer.pause();
-
-    modoTravado = false;
+function zerarPartida() {
     currentQuestionIndex = 0;
     correctAnswersCount = 0;
     totalPlaysCount = 0;
     weightedScoreTotal = 0;
-    historicoDistanciasFases = [];
-
-    selecionarModo(modoInicial, true);
+    historicoFases = [];
+    aguardandoResposta = false;
+    aguardandoAvanco = false;
     limparDistanciaRodada();
+    if (medidorHud) medidorHud.definir(0, false);
+    if (medidorFim) medidorFim.definir(0, false);
+    atualizarSensorHUD(null, '---');
+}
+
+function irParaSelecaoModo(modoInicial = 'FOTO') {
+    pararVideo();
+    modoTravado = false;
+    zerarPartida();
+    selecionarModo(modoInicial, true);
     atualizarIndicadorFaseHUD();
     animarBarraDePontuacao(0, 1.0, 'Escolha o modo de jogo');
-
     transitionTo('mode');
 }
 
 function startGame() {
     modoTravado = true;
     dbQuestions = (modoSelecionado === 'VIDEO') ? dbQuestionsVideo : dbQuestionsFoto;
-    currentQuestionIndex = 0;
-    correctAnswersCount = 0;
-    totalPlaysCount = 0;
-    weightedScoreTotal = 0;
-    historicoDistanciasFases = [];
-    limparDistanciaRodada();
+    zerarPartida();
     atualizarIndicadorFaseHUD();
     animarBarraDePontuacao(0, 1.0, 'Início da partida');
-
     transitionTo('question');
+    loadQuestion(currentQuestionIndex);
+}
 
-    setTimeout(() => {
-        loadQuestion(currentQuestionIndex);
-    }, 650);
+function pararVideo() {
+    if (videoLoopTimeout) clearTimeout(videoLoopTimeout);
+    videoPlayer.pause();
 }
 
 function loadQuestion(index) {
@@ -411,206 +377,198 @@ function loadQuestion(index) {
 
     atualizarIndicadorFaseHUD();
     limparDistanciaRodada();
+    aguardandoResposta = false;
     const question = dbQuestions[index];
     const temMidia = Boolean(question.caminho_video && question.caminho_video.trim() !== '');
     const caminhoMidia = temMidia ? `../assets/media/${question.caminho_video}` : '';
+    const vazio = document.getElementById('midia-vazia');
 
-    if (videoLoopTimeout) clearTimeout(videoLoopTimeout);
-    videoPlayer.pause();
-
-    const titleEl = document.getElementById('question-title-text');
-    if (titleEl) {
-        titleEl.textContent = (modoSelecionado === 'FOTO' && question.entonacao)
-            ? question.entonacao
-            : 'O que a pessoa quis dizer?';
-    }
+    pararVideo();
 
     if (modoSelecionado === 'FOTO') {
         screens.question?.classList.remove('layout-video-side');
-        videoPlayer.style.display = 'none';
-        if (imagePlayer) {
-            if (temMidia) {
-                imagePlayer.style.display = 'block';
-                imagePlayer.src = caminhoMidia;
-            } else {
-                // Deixa o quadro de mídia em branco enquanto não há foto cadastrada
-                imagePlayer.style.display = 'none';
-                imagePlayer.removeAttribute('src');
-            }
-        }
-    } else {
-        screens.question?.classList.add('layout-video-side');
-        if (imagePlayer) {
-            imagePlayer.style.display = 'none';
+        videoPlayer.hidden = true;
+        videoPlayer.removeAttribute('src');
+        if (temMidia) {
+            imagePlayer.hidden = false;
+            imagePlayer.src = caminhoMidia;
+        } else {
+            imagePlayer.hidden = true;
             imagePlayer.removeAttribute('src');
         }
-        videoPlayer.style.display = 'block';
+        if (vazio) vazio.hidden = temMidia;
+    } else {
+        screens.question?.classList.add('layout-video-side');
+        imagePlayer.hidden = true;
+        imagePlayer.removeAttribute('src');
+        if (vazio) vazio.hidden = true;
+        videoPlayer.hidden = false;
         videoPlayer.src = caminhoMidia;
         videoPlayer.play().catch(e => console.warn("Autoplay aguardando interação:", e));
     }
 
-    document.getElementById('opt-text-1').textContent = question.alt_1;
-    document.getElementById('opt-text-2').textContent = question.alt_2;
-    document.getElementById('opt-text-3').textContent = question.alt_3;
-    document.getElementById('opt-text-4').textContent = question.alt_4;
+    const titleEl = document.getElementById('question-title-text');
+    if (titleEl) {
+        const enunciado = (modoSelecionado === 'FOTO' && question.entonacao)
+            ? question.entonacao
+            : 'O que a pessoa quis dizer?';
+        titleEl.style.fontSize = '';
+        titleEl.textContent = enunciado;
+        PixelUI.ajustarTexto(titleEl, { max: 18, min: 14 });
+        PixelUI.digitarTexto(titleEl, enunciado);
+    }
 
-    const cards = document.querySelectorAll('.option-card');
-    cards.forEach(card => card.classList.remove('selected'));
+    for (let i = 1; i <= 4; i++) {
+        const el = document.getElementById(`opt-text-${i}`);
+        el.textContent = question[`alt_${i}`];
+        PixelUI.ajustarTexto(el, { max: 17, min: 12 });
+    }
+
+    document.querySelectorAll('.option-card').forEach(card => card.classList.remove('selected'));
 }
 
 /**
- * Processa resposta quando jogado via teclado/clique local (sem botões físicos na FPGA)
- * e simula também o pacote de distância Dxxx configurado no slider Mock!
+ * Resposta pelo teclado/clique (modo simulação). Envia '1Dxxx' ou '0Dxxx' pelo
+ * WebSocket, igual à FPGA, usando a distância configurada no painel de debug.
  */
 function processAnswer(optionIndex) {
-    if (isAnimating || modoHardware === 'REAL') return;
-
-    if (videoLoopTimeout) clearTimeout(videoLoopTimeout);
-    videoPlayer.pause();
-
+    if (isAnimating || modoHardware === 'REAL' || aguardandoResposta) return;
     const question = dbQuestions[currentQuestionIndex];
+    if (!question) return;
+    aguardandoResposta = true;
+
+    document.querySelectorAll('.option-card').forEach(card =>
+        card.classList.toggle('selected', parseInt(card.dataset.opt, 10) === optionIndex));
+
     const isCorrect = (optionIndex === question.gabarito);
-
-    // Se o usuário respondeu pelo teclado/clique local, registra também a distância atual do slider Mock
-    const slider = document.getElementById('mock-dist-slider');
-    if (slider) {
-        const code = document.getElementById('mock-code-preview');
-        const codigo = code?.dataset.override === 'D999'
-            ? 'D999' : `D${String(slider.value).padStart(3, '0')}`;
-        registrarRecebimentoDistancia(codigo);
-    }
-
-    showFeedback(isCorrect);
+    dispararPacoteMock(`${isCorrect ? '1' : '0'}${obterCodigoDistanciaMock()}`);
 }
 
 function showFeedback(isCorrect) {
-    if (videoLoopTimeout) clearTimeout(videoLoopTimeout);
-    videoPlayer.pause();
-
+    pararVideo();
     ultimoResultadoRodada = isCorrect;
+    aguardandoResposta = true;
+    aguardandoAvanco = false;
 
-    const feedbackPanel = document.getElementById('feedback-panel');
-    const feedbackTitle = document.getElementById('feedback-title');
-
-    feedbackPanel.classList.remove('state-success', 'state-error');
+    const painel = document.getElementById('feedback-panel');
+    const titulo = document.getElementById('feedback-title');
+    const icone = document.getElementById('feedback-icone');
+    painel.classList.remove('state-success', 'state-error');
 
     if (isCorrect) {
         correctAnswersCount++;
-        feedbackPanel.classList.add('state-success');
-        feedbackTitle.textContent = "Acertou!";
+        painel.classList.add('state-success');
+        titulo.textContent = "ACERTOU!";
+        icone.replaceChildren(Sprites.criarImgSprite('check', 3));
+        PixelUI.explosaoEstrelas(document.getElementById('feedback-estrelas'));
     } else {
-        feedbackPanel.classList.add('state-error');
-        feedbackTitle.textContent = "Errou!";
+        painel.classList.add('state-error');
+        titulo.textContent = "Quase! Vamos tentar a próxima";
+        icone.replaceChildren(Sprites.criarImgSprite('coracao', 3));
     }
     totalPlaysCount++;
-    const info = document.getElementById('feedback-distance-info');
-    if (info && !recebendoDistanciaDaRodada) {
-        info.textContent = '📏 Aguardando distância da resposta...';
-    } else {
-        consolidarPontuacaoDaRodada();
-    }
+    setTexto('feedback-rpg-gain', '... XP');
+    setTexto('feedback-distance-info', 'Lendo o sensor...');
 
     transitionTo('feedback');
+    consolidarPontuacaoDaRodada();
 }
 
 function avancarFase() {
     // Avança sempre, alinhado ao control_unit.v (ACERTO e ERRO vão para AVANCA)
     currentQuestionIndex++;
+    aguardandoAvanco = false;
 
     if (currentQuestionIndex < dbQuestions.length) {
         transitionTo('question');
-        setTimeout(() => {
-            loadQuestion(currentQuestionIndex);
-        }, 650);
+        loadQuestion(currentQuestionIndex);
     } else {
         finishGame();
     }
 }
 
 function finishGame() {
-    if (videoLoopTimeout) clearTimeout(videoLoopTimeout);
-    videoPlayer.pause();
+    pararVideo();
+    aguardandoAvanco = false;
 
-    const finalScoreEl = document.getElementById('final-score');
-    if (finalScoreEl) finalScoreEl.textContent = `${weightedScoreTotal} pts`;
-    document.getElementById('final-correct').textContent = correctAnswersCount;
-    document.getElementById('final-total').textContent = totalPlaysCount;
-    animarBarraDePontuacao(0, 1.0, 'Partida concluída');
+    setTexto('final-score', String(weightedScoreTotal));
+    setTexto('final-correct', String(correctAnswersCount));
+    setTexto('final-total', String(totalPlaysCount));
+    setTexto('end-modo', NOMES_MODO[modoSelecionado].toUpperCase());
 
-    // Renderiza histórico de distâncias recebidas em cada fase
-    const histList = document.getElementById('distance-history-list');
-    if (histList) {
-        const itensValidos = historicoDistanciasFases.filter(Boolean);
-        if (itensValidos.length === 0) {
-            histList.textContent = 'Nenhuma leitura de distância registrada nesta partida.';
-        } else {
-            histList.innerHTML = '';
-            itensValidos.forEach(item => {
-                const span = document.createElement('span');
-                span.className = 'history-tag';
-                span.textContent = item;
-                histList.appendChild(span);
-            });
+    const dists = historicoFases.filter(h => h && h.distancia !== null).map(h => h.distancia);
+    setTexto('final-dist', dists.length ? `${Math.round(dists.reduce((a, b) => a + b, 0) / dists.length)} cm` : '--');
+
+    // Uma estrela por fase: cheia = acerto; a cor indica a confiança (proximidade)
+    const estrelas = document.getElementById('end-estrelas');
+    if (estrelas) {
+        estrelas.replaceChildren();
+        const total = dbQuestions.length || 7;
+        for (let i = 0; i < total; i++) {
+            const h = historicoFases[i];
+            let troca = 'y:l';
+            if (h && h.acertou) troca = h.peso >= 2 ? 'y:M' : h.peso >= 1.5 ? 'y:y' : 'y:r';
+            const caixa = document.createElement('span');
+            caixa.className = 'fase-estrela';
+            caixa.append(Sprites.criarImgSprite('estrela', 4, troca), `F${i + 1}`);
+            caixa.title = h ? `Fase ${i + 1}: ${h.acertou ? 'acerto' : 'erro'}, ${h.distancia === null ? 'sem leitura' : h.distancia + ' cm'}, +${h.pontos} XP` : `Fase ${i + 1}`;
+            estrelas.appendChild(caixa);
         }
     }
 
+    animarBarraDePontuacao(0, 1.0, 'Partida concluída');
     transitionTo('end');
+    if (medidorFim) {
+        medidorFim.definir(0, false);
+        setTimeout(() => medidorFim.definir(weightedScoreTotal, true), 350);
+    }
 }
 
 function resetGame() {
-    if (videoLoopTimeout) clearTimeout(videoLoopTimeout);
-    videoPlayer.pause();
+    pararVideo();
     modoTravado = false;
     selecionarModo('FOTO', true);
-    currentQuestionIndex = 0;
-    correctAnswersCount = 0;
-    totalPlaysCount = 0;
-    weightedScoreTotal = 0;
-    historicoDistanciasFases = [];
-    limparDistanciaRodada();
+    zerarPartida();
     atualizarIndicadorFaseHUD();
     animarBarraDePontuacao(0, 1.0, 'Sistema reiniciado');
     transitionTo('start');
 }
 
-/**
- * Trata todos os comandos vindos da FPGA (ou do Simulador Mock)
- */
 function limparDistanciaRodada() {
     ultimaDistanciaCm = null;
     recebendoDistanciaDaRodada = false;
     ultimoResultadoRodada = null;
     pontuacaoRodadaContabilizada = false;
     UltimoCodigoDistancia = '---';
-    const val = document.getElementById('hud-distance-value');
-    const badge = document.getElementById('hud-confidence-badge');
-    const bar = document.getElementById('hud-confidence-bar');
-    const fase = document.getElementById('phase-distance-text');
-    const feedback = document.getElementById('feedback-distance-info');
-    if (val) val.textContent = '-- cm';
-    if (badge) { badge.textContent = 'Aguardando resposta'; badge.classList.remove('conf-high','conf-med','conf-low'); }
-    if (bar) bar.style.width = '0%';
-    if (fase) fase.textContent = '-- cm';
-    if (feedback) feedback.textContent = '📏 Aguardando distância da resposta...';
+}
+
+/** Atualiza os indicadores de conexão (tela de modo e HUD da pergunta). */
+function atualizarConexao() {
+    let rotulo = 'OFFLINE · LOCAL';
+    let classe = '';
+    if (wsConectado && modoHardware === 'REAL') { rotulo = 'FPGA ONLINE'; classe = 'online'; }
+    else if (wsConectado) { rotulo = 'SIMULAÇÃO'; classe = 'sim'; }
+    document.querySelectorAll('.js-conexao').forEach(el => { el.textContent = rotulo; });
+    document.querySelectorAll('.js-led').forEach(el => {
+        el.classList.remove('online', 'sim');
+        if (classe) el.classList.add(classe);
+    });
 }
 
 function configurarModo(modo) {
     modoHardware = modo;
     const painel = document.getElementById('mock-panel');
-    const identificador = document.getElementById('mode-status');
-    if (identificador) identificador.textContent = modo === 'REAL'
-        ? 'FPGA conectada · Botões físicos ativos'
-        : 'Simulação · Use teclado, mouse ou painel de teste';
     if (painel) painel.style.display = modo === 'REAL' ? 'none' : '';
+    atualizarConexao();
 }
 
+/**
+ * Trata todos os comandos vindos da FPGA (ou do Simulador Mock)
+ */
 function tratarComandoFPGA(comando) {
     if (comando.startsWith('MODE:')) { configurarModo(comando.substring(5)); return; }
-    console.log(`📡 Comando processado: ${comando}`);
-    const logEl = document.getElementById('mock-serial-log');
-    if (logEl) {
-        logEl.textContent = `UART RX: '${comando}' recebido`;
-    }
+    console.log(`Comando processado: ${comando}`);
+    if (!comando.startsWith('D')) setTexto('mock-serial-log', `UART RX: '${comando}'`);
 
     if (comando === 'M') {
         if (currentScreen === 'mode') {
@@ -635,7 +593,7 @@ function tratarComandoFPGA(comando) {
     } else if (comando === 'F') {
         finishGame();
     } else if (comando === 'R') {
-        console.log("🔄 Reset acionado!");
+        console.log("Reset acionado!");
         resetGame();
     } else if (comando.startsWith('D') && comando.length === 4) {
         registrarRecebimentoDistancia(comando);
@@ -660,18 +618,53 @@ function dispararPacoteMock(pacote) {
     }
 }
 
+function obterCodigoDistanciaMock() {
+    const preview = document.getElementById('mock-code-preview');
+    if (preview && preview.dataset.override === 'D999') return 'D999';
+    const slider = document.getElementById('mock-dist-slider');
+    const val = slider ? parseInt(slider.value, 10) : 15;
+    return 'D' + String(val).padStart(3, '0');
+}
+
+/** Abre/recolhe o painel de simulação (recolhido vira uma aba na borda direita). */
+function alternarPainelDebug() {
+    const painel = document.getElementById('mock-panel');
+    if (!painel) return;
+    const recolhido = painel.classList.toggle('recolhido');
+    setTexto('mock-toggle-btn', recolhido ? '+' : '−');
+}
+
+/** Pede o avanço como a FPGA faria: 'P' nas fases 1-6 e 'F' na última. */
+function pedirAvanco() {
+    if (aguardandoAvanco) return;
+    aguardandoAvanco = true;
+    const ultima = currentQuestionIndex >= (dbQuestions.length || 7) - 1;
+    dispararPacoteMock(ultima ? 'F' : 'P');
+}
+
 // Controlador de Eventos de Teclado
 document.addEventListener('keydown', (event) => {
     const key = event.key.toUpperCase();
 
+    // Medidor de FPS (evidência do RF3) funciona também com a FPGA real
+    if (key === 'F' && !event.repeat) {
+        medidorFps?.alternar();
+        return;
+    }
+
     if (modoHardware === 'REAL') return;
+
+    if (key === 'D' && !event.repeat) {
+        alternarPainelDebug();
+        return;
+    }
 
     if (key === 'R' && !isAnimating) {
         dispararPacoteMock('R');
         return;
     }
 
-    if (isAnimating) return;
+    if (isAnimating || event.repeat) return;
 
     switch (currentScreen) {
         case 'start':
@@ -694,15 +687,14 @@ document.addEventListener('keydown', (event) => {
 
         case 'question':
             if (['1', '2', '3', '4'].includes(key)) {
-                const choice = parseInt(key, 10);
-                processAnswer(choice);
+                processAnswer(parseInt(key, 10));
             }
             break;
 
         case 'feedback':
             if (['P', '1', '2', '3', '4', 'ENTER', ' '].includes(key)) {
                 event.preventDefault();
-                avancarFase();
+                pedirAvanco();
             }
             break;
 
@@ -715,10 +707,28 @@ document.addEventListener('keydown', (event) => {
     }
 });
 
-// Inicialização da página, cliques nas opções e painel Mock
-window.onload = () => {
-    initDatabase();
+// Inicialização da página, cliques e painel de simulação
+window.addEventListener('load', () => {
+    PixelUI.escalarPalco(stage);
+    PixelUI.aplicarTileFundo();
+    Sprites.preencherSprites();
+    PixelUI.montarCenarioTitulo(document.getElementById('ceu'), [
+        document.querySelector('.montanhas--longe'),
+        document.querySelector('.montanhas--meio'),
+        document.querySelector('.montanhas--perto'),
+    ]);
+    PixelUI.animarLumi();
+
+    medidorHud = new PixelUI.MedidorEnergia(document.getElementById('hud-energia'), { marcas: LIMIARES_NIVEL });
+    medidorFim = new PixelUI.MedidorEnergia(document.getElementById('end-energia'), { marcas: LIMIARES_NIVEL, passoMs: 90 });
+    medidorFps = new PixelUI.MedidorFPS(document.getElementById('fps-meter'));
+
+    initDatabase().then(() => {
+        atualizarIndicadorFaseHUD();
+        executarDemo(new URLSearchParams(location.search).get('demo'));
+    });
     atualizarUISelecaoModo();
+    atualizarConexao();
 
     videoPlayer.addEventListener('ended', () => {
         if (modoSelecionado !== 'VIDEO') return;
@@ -729,17 +739,18 @@ window.onload = () => {
         }, 2000);
     });
 
-    // Permite clicar nos cards de seleção de modo quando em modo simulação/local
-    document.querySelectorAll('.mode-card').forEach(card => {
+    // Clique nos cartuchos (modo simulação)
+    document.querySelectorAll('.cartucho').forEach(card => {
         card.addEventListener('click', () => {
             if (modoHardware !== 'REAL' && currentScreen === 'mode' && !isAnimating) {
-                const targetMode = card.getAttribute('data-mode');
-                dispararPacoteMock(targetMode === 'VIDEO' ? 'V' : 'M');
+                const alvo = card.getAttribute('data-mode');
+                if (alvo === modoSelecionado) dispararPacoteMock('S');
+                else dispararPacoteMock(alvo === 'VIDEO' ? 'V' : 'M');
             }
         });
     });
 
-    // Permite clicar nas alternativas com o mouse (útil hoje sem os botões arcade!)
+    // Clique nas alternativas (modo simulação)
     document.querySelectorAll('.option-card').forEach(card => {
         card.addEventListener('click', () => {
             if (modoHardware !== 'REAL' && currentScreen === 'question' && !isAnimating) {
@@ -749,27 +760,27 @@ window.onload = () => {
         });
     });
 
-    // Configuração do Painel Mock (Simulador FPGA + HC-SR04)
+    // Clique em qualquer lugar do feedback / título / fim avança (modo simulação)
+    feedbackOverlay.addEventListener('click', () => {
+        if (modoHardware !== 'REAL' && currentScreen === 'feedback' && !isAnimating) pedirAvanco();
+    });
+    screens.start.addEventListener('click', () => {
+        if (modoHardware !== 'REAL' && currentScreen === 'start' && !isAnimating) dispararPacoteMock('M');
+    });
+    screens.end.addEventListener('click', () => {
+        if (modoHardware !== 'REAL' && currentScreen === 'end' && !isAnimating) dispararPacoteMock('M');
+    });
+
+    // Painel de simulação (FPGA + HC-SR04)
     const slider = document.getElementById('mock-dist-slider');
     const distLabel = document.getElementById('mock-dist-label');
     const codePreview = document.getElementById('mock-code-preview');
 
-    function obterCodigoDAtual() {
-        if (codePreview && codePreview.dataset.override === 'D999') {
-            return 'D999';
-        }
-        const val = slider ? parseInt(slider.value, 10) : 15;
-        return 'D' + String(val).padStart(3, '0');
-    }
-
-    if (slider) {
-        slider.addEventListener('input', () => {
-            if (codePreview) delete codePreview.dataset.override;
-            const codigo = obterCodigoDAtual();
-            if (distLabel) distLabel.textContent = `${slider.value} cm`;
-            if (codePreview) codePreview.textContent = codigo;
-        });
-    }
+    slider?.addEventListener('input', () => {
+        if (codePreview) delete codePreview.dataset.override;
+        if (distLabel) distLabel.textContent = `${slider.value} cm`;
+        if (codePreview) codePreview.textContent = obterCodigoDistanciaMock();
+    });
 
     document.querySelectorAll('.mock-chip').forEach(chip => {
         chip.addEventListener('click', () => {
@@ -780,25 +791,22 @@ window.onload = () => {
                     codePreview.textContent = 'D999';
                     codePreview.dataset.override = 'D999';
                 }
-                dispararPacoteMock('D999');
             } else if (slider) {
                 if (codePreview) delete codePreview.dataset.override;
                 slider.value = d;
-                const codigo = 'D' + String(d).padStart(3, '0');
                 if (distLabel) distLabel.textContent = `${d} cm`;
-                if (codePreview) codePreview.textContent = codigo;
-                dispararPacoteMock(codigo);
+                if (codePreview) codePreview.textContent = obterCodigoDistanciaMock();
             }
         });
     });
 
-    const toggleBtn = document.getElementById('mock-toggle-btn');
-    if (toggleBtn) {
-        toggleBtn.addEventListener('click', () => {
-            const body = document.getElementById('mock-panel-body');
-            if (body) body.classList.toggle('collapsed');
-        });
-    }
+    document.getElementById('mock-toggle-btn')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        alternarPainelDebug();
+    });
+    document.getElementById('mock-panel')?.addEventListener('click', (e) => {
+        if (e.currentTarget.classList.contains('recolhido')) alternarPainelDebug();
+    });
 
     document.getElementById('btn-mock-mode-screen')?.addEventListener('click', () => dispararPacoteMock('M'));
     document.getElementById('btn-mock-mode-toggle')?.addEventListener('click', () => {
@@ -809,48 +817,57 @@ window.onload = () => {
         }
     });
     document.getElementById('btn-mock-start')?.addEventListener('click', () => dispararPacoteMock('S'));
-    document.getElementById('btn-mock-dist')?.addEventListener('click', () => dispararPacoteMock(obterCodigoDAtual()));
-    document.getElementById('btn-mock-hit')?.addEventListener('click', () => dispararPacoteMock('1' + obterCodigoDAtual()));
-    document.getElementById('btn-mock-err')?.addEventListener('click', () => dispararPacoteMock('0' + obterCodigoDAtual()));
+    document.getElementById('btn-mock-dist')?.addEventListener('click', () => dispararPacoteMock(obterCodigoDistanciaMock()));
+    document.getElementById('btn-mock-hit')?.addEventListener('click', () => dispararPacoteMock('1' + obterCodigoDistanciaMock()));
+    document.getElementById('btn-mock-err')?.addEventListener('click', () => dispararPacoteMock('0' + obterCodigoDistanciaMock()));
     document.getElementById('btn-mock-next')?.addEventListener('click', () => dispararPacoteMock('P'));
     document.getElementById('btn-mock-reset')?.addEventListener('click', () => dispararPacoteMock('R'));
 
-    // Remove marca d'água do Unicorn Studio se surgir
-    const observer = new MutationObserver(() => {
-        const marcaDagua = document.querySelector('a[href*="unicorn.studio"]');
-        if (marcaDagua) {
-            marcaDagua.remove();
-            observer.disconnect();
-        }
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-
     conectarWebSocket();
-};
+});
+
+/**
+ * Modo demonstração para capturas de tela do relatório (não envia nada ao servidor):
+ *   index.html?demo=modo | video | pergunta | acerto | erro | fim
+ */
+function executarDemo(demo) {
+    if (!demo) return;
+    const seq = {
+        modo: ['M'],
+        video: ['M', 'V', 'S'],
+        pergunta: ['M', 'S', '1', 'D022', 'P', '0', 'D075', 'P'],
+        acerto: ['M', 'S', '1', 'D022', 'P', '0', 'D075', 'P', '1', 'D041'],
+        erro: ['M', 'S', '1', 'D022', 'P', '0', 'D075'],
+        fim: ['M', 'S', '1', 'D022', 'P', '0', 'D075', 'P', '1', 'D041', 'P', '1', 'D999',
+              'P', '1', 'D018', 'P', '0', 'D066', 'P', '1', 'D025', 'F'],
+    }[demo];
+    if (!seq) return;
+    seq.forEach(c => tratarComandoFPGA(c));
+    isAnimating = false;
+}
 
 function conectarWebSocket() {
-    const dot = document.getElementById('ws-status-dot');
     try {
-        ws = new WebSocket('ws://localhost:8765');
+        ws = new WebSocket(`ws://${location.hostname || 'localhost'}:8765`);
 
         ws.onopen = () => {
-            console.log('✅ Conectado ao Python via WebSocket!');
-            if (dot) dot.classList.add('online');
+            console.log('Conectado ao Python via WebSocket.');
+            wsConectado = true;
+            atualizarConexao();
         };
 
         ws.onmessage = (event) => {
-            const comando = event.data.trim();
-            tratarComandoFPGA(comando);
+            tratarComandoFPGA(event.data.trim());
         };
 
         ws.onclose = () => {
-            if (dot) dot.classList.remove('online');
-            // Falha de conexão não deve reabilitar botões MOCK se FPGA estiver ativa.
+            wsConectado = false;
+            atualizarConexao();
             setTimeout(conectarWebSocket, 2000);
         };
 
         ws.onerror = () => {
-            if (dot) dot.classList.remove('online');
+            wsConectado = false;
         };
     } catch (e) {
         console.warn("WebSocket offline, operando em modo local.", e);

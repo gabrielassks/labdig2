@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diário de Aventura · LiteralMente</title>
+    <link rel="icon" href="../assets/logo.png">
+    <link rel="stylesheet" href="css/pixel-base.css?v=3">
+    <link rel="stylesheet" href="css/dashboard.css?v=3">
+</head>
+
+<body class="dash">
+    <header class="topo px-win">
+        <div class="marca">
+            <i data-sprite="lumi" data-escala="3"></i>
+            <div>
+                <h1 class="rotulo">Diário de Aventura</h1>
+                <p>LiteralMente 2.0 · histórico das partidas</p>
+            </div>
+        </div>
+        <nav class="abas" role="tablist">
+            <button class="aba-btn ativa" role="tab" data-aba="partida" aria-selected="true">Partida</button>
+            <button class="aba-btn" role="tab" data-aba="progresso" aria-selected="false">Progresso</button>
+        </nav>
+        <div class="filtros">
+            <label>Modo
+                <select id="f-modo">
+                    <option value="">Todos</option>
+                    <option value="FOTO">Decifrador</option>
+                    <option value="VIDEO">Detetive Vocal</option>
+                </select>
+            </label>
+            <label>Origem
+                <select id="f-origem">
+                    <option value="">Todas</option>
+                    <option value="fpga">FPGA</option>
+                    <option value="simulacao">Simulação</option>
+                </select>
+            </label>
+            <label>Status
+                <select id="f-status">
+                    <option value="">Todos</option>
+                    <option value="completa">Completas</option>
+                    <option value="interrompida">Interrompidas</option>
+                </select>
+            </label>
+        </div>
+        <div class="ao-vivo px-box" id="ao-vivo"><span class="led" id="ao-vivo-led"></span><span class="rotulo" id="ao-vivo-texto">Conectando...</span></div>
+    </header>
+
+    <p class="aviso px-box" id="aviso" hidden></p>
+
+    <main class="grade">
+        <aside class="saves px-win">
+            <h2 class="rotulo titulo-sec">Saves <span id="saves-qtd"></span></h2>
+            <ol class="lista-saves" id="lista-saves"></ol>
+        </aside>
+
+        <!-- ================= ABA PARTIDA ================= -->
+        <section class="aba" id="aba-partida">
+            <div class="px-win cartao" id="resumo-partida">
+                <div class="resumo-topo">
+                    <div>
+                        <p class="rotulo sub" id="r-sub">--</p>
+                        <h2 class="r-titulo" id="r-titulo">Nenhuma partida selecionada</h2>
+                    </div>
+                    <div class="r-estrelas" id="r-estrelas"></div>
+                </div>
+                <div class="tiles" id="r-tiles"></div>
+                <form class="anotacao" id="form-anotacao">
+                    <label>Apelido / sessão
+                        <input type="text" id="in-apelido" maxlength="60" placeholder="ex.: Sessão 2 com a terapeuta">
+                    </label>
+                    <label class="notas">Notas
+                        <input type="text" id="in-notas" maxlength="1000" placeholder="observações do mediador">
+                    </label>
+                    <button type="submit" class="btn" id="btn-salvar">Salvar</button>
+                    <span class="rotulo salvo" id="salvo-msg"></span>
+                </form>
+            </div>
+
+            <div class="graficos">
+                <div class="px-win cartao">
+                    <h3 class="rotulo titulo-sec">Jornada <small>XP acumulado por fase</small></h3>
+                    <canvas id="g-jornada"></canvas>
+                </div>
+                <div class="px-win cartao">
+                    <h3 class="rotulo titulo-sec">Distância × fase <small>faixas de confiança ao fundo</small></h3>
+                    <canvas id="g-dist"></canvas>
+                </div>
+                <div class="px-win cartao">
+                    <h3 class="rotulo titulo-sec">Tempo de resposta × fase <small>segundos</small></h3>
+                    <canvas id="g-tempo"></canvas>
+                </div>
+                <div class="px-win cartao">
+                    <h3 class="rotulo titulo-sec">Observações <small>regras fixas, sem IA</small></h3>
+                    <ul class="obs" id="obs"></ul>
+                </div>
+            </div>
+
+            <div class="px-win cartao">
+                <div class="cab-tabela">
+                    <h3 class="rotulo titulo-sec">Fase a fase</h3>
+                    <button class="btn" id="btn-csv-partida">Baixar CSV da partida</button>
+                </div>
+                <div class="rolagem">
+                    <table class="tabela" id="tabela-fases">
+                        <thead>
+                            <tr><th>Fase</th><th>Enunciado</th><th>Resposta correta</th><th>Resultado</th><th>Distância</th><th>Peso</th><th>XP</th><th>Tempo</th></tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= ABA PROGRESSO ================= -->
+        <section class="aba" id="aba-progresso" hidden>
+            <div class="px-win cartao">
+                <div class="tiles" id="p-tiles"></div>
+            </div>
+            <div class="graficos">
+                <div class="px-win cartao largo">
+                    <h3 class="rotulo titulo-sec">XP por sessão <small>partidas completas, em ordem</small></h3>
+                    <canvas id="g-sessoes"></canvas>
+                    <p class="legenda rotulo"><span class="leg leg--foto"></span>Decifrador <span class="leg leg--video"></span>Detetive Vocal</p>
+                </div>
+                <div class="px-win cartao">
+                    <h3 class="rotulo titulo-sec">Taxa de acerto por modo</h3>
+                    <canvas id="g-modos"></canvas>
+                </div>
+                <div class="px-win cartao">
+                    <h3 class="rotulo titulo-sec">Confiança nas respostas <small>todas as rodadas</small></h3>
+                    <canvas id="g-confianca"></canvas>
+                </div>
+                <div class="px-win cartao largo">
+                    <h3 class="rotulo titulo-sec">Mapa de dificuldade <small>% de acerto histórico por pergunta</small></h3>
+                    <canvas id="g-calor"></canvas>
+                </div>
+            </div>
+            <div class="px-win cartao">
+                <div class="cab-tabela">
+                    <h3 class="rotulo titulo-sec">Exportar</h3>
+                    <button class="btn" id="btn-csv-todas">Baixar CSV (todas as rodadas filtradas)</button>
+                </div>
+                <p class="dica">O CSV usa ponto e vírgula e vírgula decimal (abre direto no Excel em português).</p>
+            </div>
+        </section>
+    </main>
+
+    <script src="js/sprites.js?v=3"></script>
+    <script src="js/pixel-ui.js?v=3"></script>
+    <script src="js/pixel-charts.js?v=3"></script>
+    <script src="js/dashboard.js?v=3"></script>
+</body>
+
+</html>

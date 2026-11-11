@@ -1,0 +1,256 @@
+"""
+Testes do registro de partidas e da API do servidor (LiteralMente 2.0 - Semana 3).
+Executar a partir da raiz do repositorio:
+    python3 -m unittest discover -s sem3/testes -v
+"""
+import asyncio
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(AQUI))
+
+import servidor  # noqa: E402
+
+
+class RelogioFalso:
+    def __init__(self):
+        self.t = 1000.0
+
+    def __call__(self):
+        return self.t
+
+    def avancar(self, segundos):
+        self.t += segundos
+
+
+def agora_fixo():
+    return datetime(2026, 11, 10, 21, 30, 5, tzinfo=timezone(timedelta(hours=-3)))
+
+
+class BaseRegistro(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.pasta = self.tmp.name
+        self.relogio = RelogioFalso()
+        servidor.reiniciar_decodificador()
+        servidor.clientes_ws.clear()
+        servidor.registro = servidor.RegistroPartidas(
+            self.pasta, origem="simulacao", relogio=self.relogio, agora=agora_fixo)
+
+    def tearDown(self):
+        servidor.registro = None
+        self.tmp.cleanup()
+
+    def enviar(self, texto, avancar=0.0):
+        self.relogio.avancar(avancar)
+        with contextlib.redirect_stdout(io.StringIO()):
+            asyncio.run(servidor.processar_fluxo_caracteres(texto))
+
+    def arquivos(self):
+        return sorted(f for f in os.listdir(self.pasta) if f.endswith(".json"))
+
+    def carregar(self, nome):
+        with open(os.path.join(self.pasta, nome), encoding="utf-8") as f:
+            return json.load(f)
+
+
+class TestRegistroPartidas(BaseRegistro):
+    def test_partida_completa(self):
+        # (veredito, distancia) por fase -> pontos esperados
+        fases = [("1", "020", 20), ("0", "080", 0), ("1", "045", 15), ("1", "999", 10),
+                 ("1", "010", 20), ("0", "015", 0), ("1", "070", 10)]
+        self.enviar("R")
+        self.enviar("M")
+        self.enviar("S")
+        for i, (v, d, _) in enumerate(fases):
+            self.enviar(f"{v}D{d}\r\n", avancar=5.0)
+            self.enviar("P" if i < 6 else "F", avancar=1.0)
+
+        arqs = self.arquivos()
+        self.assertEqual(len(arqs), 1)
+        p = self.carregar(arqs[0])
+        self.assertEqual(p["id"], "2026-11-10_21-30-05")
+        self.assertEqual(p["status"], "completa")
+        self.assertEqual(p["modo"], "FOTO")
+        self.assertEqual(p["origem"], "simulacao")
+        self.assertEqual(len(p["rodadas"]), 7)
+        self.assertEqual([r["pontos"] for r in p["rodadas"]], [f[2] for f in fases])
+        self.assertEqual([r["fase"] for r in p["rodadas"]], list(range(1, 8)))
+        self.assertTrue(p["rodadas"][3]["timeout"])
+        self.assertIsNone(p["rodadas"][3]["distancia_cm"])
+        self.assertEqual(p["rodadas"][3]["peso"], 1.0)
+        # 5 s ate a resposta, menos o atraso de transicao da interface
+        self.assertEqual(p["rodadas"][0]["tempo_resposta_ms"], 5000 - servidor.ATRASO_TRANSICAO_MS)
+        r = p["resumo"]
+        self.assertEqual(r["pontos"], 75)
+        self.assertEqual(r["acertos"], 5)
+        self.assertEqual(r["nivel"], 3)
+        self.assertEqual(r["titulo"], "Comunicador Confiante")
+        self.assertEqual(r["distancia_media_cm"], round((20 + 80 + 45 + 10 + 15 + 70) / 6, 1))
+        self.assertEqual(p["eventos"][0], {"t_ms": 0, "ev": "S"})
+        self.assertEqual(p["eventos"][-1]["ev"], "F")
+
+    def test_modo_video(self):
+        self.enviar("M")
+        self.enviar("V")
+        self.enviar("S")
+        self.enviar("1D025\r\n", avancar=2)
+        self.enviar("R")
+        p = self.carregar(self.arquivos()[0])
+        self.assertEqual(p["modo"], "VIDEO")
+        self.assertEqual(p["status"], "interrompida")
+
+    def test_reset_sem_rodadas_nao_salva(self):
+        self.enviar("MS")
+        self.enviar("R")
+        self.assertEqual(self.arquivos(), [])
+
+    def test_troca_de_modo_no_meio_interrompe(self):
+        self.enviar("MS")
+        self.enviar("0D050\r\n", avancar=3)
+        self.enviar("P")
+        self.enviar("M")  # FPGA voltou para a selecao de modo
+        p = self.carregar(self.arquivos()[0])
+        self.assertEqual(p["status"], "interrompida")
+        self.assertEqual(len(p["rodadas"]), 1)
+        self.assertEqual(p["rodadas"][0]["peso"], 1.5)
+        self.assertEqual(p["rodadas"][0]["pontos"], 0)
+
+    def test_pacote_quebrado_entre_leituras(self):
+        self.enviar("MS")
+        self.enviar("1D0", avancar=4)
+        self.enviar("20\r\n")
+        self.enviar("F")
+        p = self.carregar(self.arquivos()[0])
+        r = p["rodadas"][0]
+        self.assertTrue(r["acertou"])
+        self.assertEqual(r["distancia_cm"], 20)
+        self.assertEqual(r["pontos"], 20)
+        # Os digitos '0' de D020 nao podem virar eventos de erro
+        self.assertEqual(len(p["rodadas"]), 1)
+
+    def test_distancia_avulsa_nao_vira_rodada(self):
+        self.enviar("MS")
+        self.enviar("D030\r\n")
+        self.enviar("1D010\r\n", avancar=1)
+        self.enviar("F")
+        p = self.carregar(self.arquivos()[0])
+        self.assertEqual(len(p["rodadas"]), 1)
+        self.assertEqual(p["rodadas"][0]["distancia_cm"], 10)
+
+    def test_ids_nao_colidem(self):
+        for _ in range(2):
+            self.enviar("MS")
+            self.enviar("1D010\r\n", avancar=1)
+            self.enviar("F")
+        self.assertEqual(self.arquivos(), ["2026-11-10_21-30-05-2.json", "2026-11-10_21-30-05.json"])
+
+    def test_estado_ao_vivo(self):
+        self.assertFalse(servidor.registro.estado()["ativa"])
+        self.enviar("VS")
+        self.enviar("1D010\r\n", avancar=1)
+        self.enviar("P")
+        e = servidor.registro.estado()
+        self.assertTrue(e["ativa"])
+        self.assertEqual(e["fase"], 2)
+        self.assertEqual(e["pontos"], 20)
+        self.assertEqual(e["modo"], "VIDEO")
+
+    def test_niveis_alinhados_com_a_barra(self):
+        self.assertEqual(servidor.obter_nivel(34)[0], 1)
+        self.assertEqual(servidor.obter_nivel(35)[0], 2)
+        self.assertEqual(servidor.obter_nivel(70)[0], 3)
+        self.assertEqual(servidor.obter_nivel(105)[0], 4)
+        self.assertEqual(servidor.obter_nivel(140)[0], 4)
+
+
+class TestApi(BaseRegistro):
+    def gerar_partida(self):
+        self.enviar("MS")
+        self.enviar("1D010\r\n", avancar=1)
+        self.enviar("F")
+        return self.arquivos()[0][:-5]
+
+    def api(self, metodo, caminho, corpo=b"", exemplo=None):
+        return servidor.rotear_api(metodo, caminho, corpo, pasta_dados=self.pasta,
+                                   pasta_exemplo=exemplo or os.path.join(self.pasta, "nao_existe"),
+                                   reg=servidor.registro)
+
+    def test_lista_e_detalhe(self):
+        pid = self.gerar_partida()
+        st, corpo = self.api("GET", "/api/partidas")
+        self.assertEqual(st, 200)
+        self.assertEqual(len(corpo["partidas"]), 1)
+        self.assertNotIn("eventos", corpo["partidas"][0])
+        self.assertFalse(corpo["exemplos"])
+        st, det = self.api("GET", f"/api/partidas/{pid}")
+        self.assertEqual(st, 200)
+        self.assertIn("eventos", det)
+
+    def test_ids_invalidos(self):
+        self.gerar_partida()
+        self.assertEqual(self.api("GET", "/api/partidas/..%2F..%2Fservidor")[0], 400)
+        self.assertEqual(self.api("GET", "/api/partidas/../servidor")[0], 400)
+        self.assertEqual(self.api("GET", "/api/partidas/abc")[0], 400)
+        self.assertEqual(self.api("GET", "/api/partidas/2020-01-01_00-00-00")[0], 404)
+        self.assertEqual(self.api("GET", "/api/xyz")[0], 404)
+
+    def test_anotacao(self):
+        pid = self.gerar_partida()
+        st, r = self.api("POST", f"/api/partidas/{pid}/anotacao",
+                         json.dumps({"apelido": "Sessão 2", "notas": "x" * 2000}).encode())
+        self.assertEqual(st, 200)
+        p = self.carregar(pid + ".json")
+        self.assertEqual(p["apelido"], "Sessão 2")
+        self.assertEqual(len(p["notas"]), 1000)
+        self.assertEqual(self.api("POST", f"/api/partidas/{pid}/anotacao", b"{nope")[0], 400)
+
+    def test_exemplos_quando_vazio(self):
+        with tempfile.TemporaryDirectory() as ex:
+            reg = servidor.RegistroPartidas(ex, origem="simulacao", relogio=self.relogio, agora=agora_fixo)
+            for ch in "MS":
+                reg.evento(ch)
+            reg.evento("1")
+            reg.distancia("020")
+            with contextlib.redirect_stdout(io.StringIO()):
+                reg.evento("F")
+            st, corpo = self.api("GET", "/api/partidas", exemplo=ex)
+            self.assertTrue(corpo["exemplos"])
+            pid = corpo["partidas"][0]["id"]
+            self.assertEqual(self.api("POST", f"/api/partidas/{pid}/anotacao", b"{}", exemplo=ex)[0], 403)
+
+    def test_estado(self):
+        st, e = self.api("GET", "/api/estado")
+        self.assertEqual(st, 200)
+        self.assertFalse(e["ativa"])
+
+
+class TestSimulador(unittest.TestCase):
+    def test_gera_partidas_validas(self):
+        import simular_partidas
+        with tempfile.TemporaryDirectory() as pasta:
+            salvos = simular_partidas.simular(5, pasta, seed=1)
+            self.assertEqual(len(salvos), 5)
+            for c in salvos:
+                with open(c, encoding="utf-8") as f:
+                    p = json.load(f)
+                for campo in ("id", "origem", "modo", "status", "inicio", "fim", "rodadas", "resumo", "eventos"):
+                    self.assertIn(campo, p)
+                self.assertEqual(p["origem"], "simulacao")
+                self.assertEqual(p["status"], "completa")
+                self.assertEqual(len(p["rodadas"]), 7)
+                for r in p["rodadas"]:
+                    self.assertIn(r["peso"], (1.0, 1.5, 2.0))
+                    self.assertEqual(r["pontos"], int(10 * r["peso"]) if r["acertou"] else 0)
+                self.assertEqual(p["resumo"]["pontos"], sum(r["pontos"] for r in p["rodadas"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

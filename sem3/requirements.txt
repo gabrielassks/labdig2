@@ -1,5 +1,1 @@
-PyQt5
-python-vlc
-pandas
-websockets
-pyserial
+pyserial>=3.5
