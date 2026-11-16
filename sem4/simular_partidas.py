@@ -44,41 +44,46 @@ def simular(n: int, pasta: str, seed: int, silencioso: bool = True) -> list[str]
     relogio = Relogio()
     salvos = []
     inicio_base = datetime.now().astimezone().replace(hour=14, minute=0, second=0, microsecond=0) - timedelta(days=n)
+    wpp_original = getattr(servidor, "WPP_HABILITADO", False)
+    servidor.WPP_HABILITADO = False
 
-    for i in range(n):
-        modo = "FOTO" if i % 2 == 0 else "VIDEO"
-        progresso = i / max(1, n - 1)  # 0 -> 1 ao longo das sessoes
-        momento = inicio_base + timedelta(days=i, hours=rng.randint(0, 3), minutes=rng.randint(0, 50))
-        reg = servidor.RegistroPartidas(pasta, origem="simulacao", relogio=relogio,
-                                        agora=lambda m=momento: m + timedelta(seconds=relogio.t))
-        servidor.registro = reg
-        servidor.reiniciar_decodificador()
+    try:
+        for i in range(n):
+            modo = "FOTO" if i % 2 == 0 else "VIDEO"
+            progresso = i / max(1, n - 1)  # 0 -> 1 ao longo das sessoes
+            momento = inicio_base + timedelta(days=i, hours=rng.randint(0, 3), minutes=rng.randint(0, 50))
+            reg = servidor.RegistroPartidas(pasta, origem="simulacao", relogio=relogio,
+                                            agora=lambda m=momento: m + timedelta(seconds=relogio.t))
+            servidor.registro = reg
+            servidor.reiniciar_decodificador()
 
-        fluxo = ["R", "I", "M"] + (["V"] if modo == "VIDEO" else []) + ["S"]
-        passos = []  # (atraso_s, texto)
-        for fase in range(7):
-            chance = min(0.97, DIFICULDADE[modo][fase] + 0.25 * progresso)
-            acertou = rng.random() < chance
-            if rng.random() < 0.06:
-                codigo = "999"  # timeout do sensor
-            else:
-                perto = acertou and rng.random() < 0.55 + 0.3 * progresso
-                dist = rng.randint(12, 29) if perto else rng.randint(30, 95)
-                codigo = f"{dist:03d}"
-            tempo = rng.uniform(3.0, 9.0) - 2.0 * progresso + (0 if acertou else rng.uniform(1, 4))
-            passos.append((max(1.2, tempo), f"{'1' if acertou else '0'}D{codigo}\r\n"))
-            passos.append((rng.uniform(1.0, 2.5), "P" if fase < 6 else "F"))
+            fluxo = ["R", "I", "M"] + (["V"] if modo == "VIDEO" else []) + ["S"]
+            passos = []  # (atraso_s, texto)
+            for fase in range(7):
+                chance = min(0.97, DIFICULDADE[modo][fase] + 0.25 * progresso)
+                acertou = rng.random() < chance
+                if rng.random() < 0.06:
+                    codigo = "999"  # timeout do sensor
+                else:
+                    perto = acertou and rng.random() < 0.55 + 0.3 * progresso
+                    dist = rng.randint(12, 29) if perto else rng.randint(30, 95)
+                    codigo = f"{dist:03d}"
+                tempo = rng.uniform(3.0, 9.0) - 2.0 * progresso + (0 if acertou else rng.uniform(1, 4))
+                passos.append((max(1.2, tempo), f"{'1' if acertou else '0'}D{codigo}\r\n"))
+                passos.append((rng.uniform(1.0, 2.5), "P" if fase < 6 else "F"))
 
-        saida = io.StringIO() if silencioso else sys.stdout
-        with contextlib.redirect_stdout(saida):
-            for ch in fluxo:
-                asyncio.run(servidor.processar_fluxo_caracteres(ch))
-            for atraso, texto in passos:
-                relogio.t += atraso
-                asyncio.run(servidor.processar_fluxo_caracteres(texto))
-        if reg.ultimo_arquivo:
-            salvos.append(reg.ultimo_arquivo)
-    servidor.registro = None
+            saida = io.StringIO() if silencioso else sys.stdout
+            with contextlib.redirect_stdout(saida):
+                for ch in fluxo:
+                    asyncio.run(servidor.processar_fluxo_caracteres(ch))
+                for atraso, texto in passos:
+                    relogio.t += atraso
+                    asyncio.run(servidor.processar_fluxo_caracteres(texto))
+            if reg.ultimo_arquivo:
+                salvos.append(reg.ultimo_arquivo)
+    finally:
+        servidor.WPP_HABILITADO = wpp_original
+        servidor.registro = None
     return salvos
 
 
