@@ -436,16 +436,71 @@ body { user-select: none; }
 }
 
 /* ---------------------------------------------------------------------
-   Fim de jogo (tela de status)
+   Fim de jogo (tela de status + QR Code WhatsApp)
    --------------------------------------------------------------------- */
-.status {
+.fim-painel {
   position: absolute;
   top: 39px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 720px;
-  padding: 21px 30px 18px;
+  left: 36px;
+  right: 36px;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 24px;
+}
+.status {
+  flex: 1;
+  max-width: 615px;
+  padding: 21px 24px 18px;
   text-align: center;
+}
+.wpp-qr {
+  width: 246px;
+  padding: 18px 16px 15px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+  --filete: var(--mint);
+}
+.wpp-qr__titulo {
+  font-size: 11px;
+  color: var(--ink);
+}
+.wpp-qr__moldura {
+  width: 196px;
+  height: 196px;
+  padding: 8px;
+  background: #FFFFFF;
+  display: grid;
+  place-items: center;
+  margin: 9px 0;
+}
+.wpp-qr__img {
+  width: 180px;
+  height: 180px;
+  object-fit: contain;
+  background: #FFFFFF;
+  image-rendering: auto;
+}
+.wpp-qr__instrucao {
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--ink-2);
+}
+.wpp-qr__botao {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 6px 10px;
+  font-size: 10px;
+  color: var(--ink);
+  background: var(--mint-2);
+  text-decoration: none;
+  box-shadow: 0 0 0 3px var(--ink);
+}
+.wpp-qr__botao:hover {
+  background: var(--butter);
 }
 .status__sub { font-size: 12px; color: var(--ink-2); }
 .status__titulo {
