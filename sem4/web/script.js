@@ -490,6 +490,27 @@ function avancarFase() {
     }
 }
 
+function aplicarDadosQrWhatsApp(dados) {
+    if (!dados) return;
+    const img = document.getElementById('end-wpp-qr-img');
+    const link = document.getElementById('end-wpp-link');
+    if (img && dados.qr_url) img.src = dados.qr_url;
+    if (link && dados.wa_url) link.href = dados.wa_url;
+}
+
+function atualizarQrCodeWhatsApp() {
+    fetch('/api/whatsapp-qr')
+        .then(r => (r.ok ? r.json() : Promise.reject()))
+        .then(dados => aplicarDadosQrWhatsApp(dados))
+        .catch(() => {
+            // Fallback local caso aberto sem servidor Python
+            const texto = `🎮 *LiteralMente 2.0*\n🏆 *Pontos:* ${weightedScoreTotal}/140 XP\n✅ *Acertos:* ${correctAnswersCount}/${totalPlaysCount}`;
+            const waUrl = `https://wa.me/5511981664304?text=${encodeURIComponent(texto)}`;
+            const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?format=svg&size=360x360&ecc=L&margin=2&data=${encodeURIComponent(waUrl)}`;
+            aplicarDadosQrWhatsApp({ wa_url: waUrl, qr_url: qrUrl });
+        });
+}
+
 function finishGame() {
     pararVideo();
     aguardandoAvanco = false;
@@ -519,6 +540,7 @@ function finishGame() {
         }
     }
 
+    atualizarQrCodeWhatsApp();
     animarBarraDePontuacao(0, 1.0, 'Partida concluída');
     transitionTo('end');
     if (medidorFim) {
@@ -581,6 +603,10 @@ function configurarModo(modo) {
  */
 function tratarComandoFPGA(comando) {
     if (comando.startsWith('MODE:')) { configurarModo(comando.substring(5)); return; }
+    if (comando.startsWith('WPP_QR:')) {
+        try { aplicarDadosQrWhatsApp(JSON.parse(comando.substring(7))); } catch (_) {}
+        return;
+    }
     console.log(`Comando processado: ${comando}`);
     if (!comando.startsWith('D')) setTexto('mock-serial-log', `UART RX: '${comando}'`);
 
@@ -801,7 +827,8 @@ window.addEventListener('load', () => {
     screens.start.addEventListener('click', () => {
         if (modoHardware !== 'REAL' && currentScreen === 'start' && !isAnimating) dispararPacoteMock('M');
     });
-    screens.end.addEventListener('click', () => {
+    screens.end.addEventListener('click', (e) => {
+        if (e.target.closest('#end-wpp-card')) return;
         if (modoHardware !== 'REAL' && currentScreen === 'end' && !isAnimating) dispararPacoteMock('M');
     });
 

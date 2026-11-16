@@ -18,6 +18,13 @@ Recursos:
    e aceita comandos vindos do painel de simulacao do navegador via WebSocket!
 5. Registro de partidas (RegistroPartidas): cada partida vira um JSON em dados/partidas/
    (ou na pasta passada em --dados <pasta>), lido pelo dashboard via /api/partidas.
+6. Envio Assincrono de Relatorio para o WhatsApp do Tutor (Semana 4):
+   - Ao receber o caractere de finalizacao ('F') da FPGA, formata um relatorio analitico e amigavel
+     das 7 rodadas (acertos, erros, nivel de confianca do sensor HC-SR04 e pontuacao total) usando
+     negrito e emojis do WhatsApp.
+   - Executa a requisicao HTTP via biblioteca nativa (urllib.request) em thread separada
+     (run_in_executor / asyncio.to_thread) com timeout estrito e tratamento robusto de excecoes,
+     garantindo que o loop do asyncio, a interface WebSocket e a leitura UART jamais congelem.
 
 Uso:
    python servidor.py COM3              (FPGA real no Windows)
@@ -26,6 +33,8 @@ Uso:
    python servidor.py --mock --dados minha_pasta
 """
 
+from __future__ import annotations
+
 import asyncio
 import base64
 import hashlib
@@ -33,10 +42,13 @@ import json
 import os
 import posixpath
 import re
+import socket
 import struct
 import sys
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
 from datetime import datetime
 
 try:
@@ -47,6 +59,14 @@ except ImportError:
 PORTA_HTTP = 8000
 PORTA_WS = 8765
 BAUD_RATE = 115200
+
+# Configuracoes do Relatorio WhatsApp + QR Code (zero Docker / zero chave obrigatoria por padrao)
+WPP_HABILITADO = os.environ.get("WPP_HABILITADO", "1").strip().lower() not in ("0", "false", "no")
+WPP_API_URL = os.environ.get("WPP_API_URL", "https://api.qrserver.com/v1/create-qr-code/")
+WPP_TUTOR_PHONE = os.environ.get("WPP_TUTOR_PHONE", "5511981664304")  # Ex.: 5511981664304 (55=BR, 11=DDD, 981664304=numero)
+WPP_API_KEY = os.environ.get("WPP_API_KEY", "")
+WPP_TIMEOUT_S = float(os.environ.get("WPP_TIMEOUT_S", "5.0"))
+tarefas_wpp_pendentes = set()
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..") if os.path.basename(os.path.dirname(os.path.abspath(__file__))) == "python" else os.path.dirname(os.path.abspath(__file__)))
 
@@ -200,13 +220,15 @@ buffer_dist = ""
 ultimo_veredito = None  # '1' (ACERTO) ou '0' (ERRO) aguardando o pacote Dxxx da rodada
 pontuacao_total = 0
 rodada_atual = 1
+ultima_tarefa_wpp = None
 
 
 def reiniciar_decodificador():
     """Volta a maquina de decodificacao ao estado inicial (usado nos testes)."""
-    global estado_dist, buffer_dist, ultimo_veredito, pontuacao_total, rodada_atual
+    global estado_dist, buffer_dist, ultimo_veredito, pontuacao_total, rodada_atual, ultima_tarefa_wpp
     estado_dist, buffer_dist, ultimo_veredito = False, "", None
     pontuacao_total, rodada_atual = 0, 1
+    ultima_tarefa_wpp = None
 
 
 def calcular_peso_confianca(distancia_filtrada: int | None) -> tuple[float, str]:
@@ -443,6 +465,383 @@ def salvar_json(caminho: str, dados: dict):
 
 
 # =====================================================================
+# Envio Assincrono de Relatorio de Desempenho para o WhatsApp do Tutor
+# =====================================================================
+def formatar_relatorio_whatsapp(origem_dados: str | dict | list, compacto: bool = False) -> str:
+    """
+    Formata os dados estruturados do JSON da partida (acertos, erros, nivel de confianca
+    baseado no sensor de distancia HC-SR04 e pontuacao total) em uma mensagem analitica
+    e amigavel utilizando recursos visuais do WhatsApp (*negrito*, _italico_ e emojis).
+
+    Se compacto=True, gera a versao enxuta otimizada para baixa densidade no QR Code.
+    Aceita o caminho (str) de um arquivo .json, o dict carregado ou uma lista de rodadas.
+    """
+    if isinstance(origem_dados, str):
+        with open(origem_dados, encoding="utf-8") as f:
+            dados_partida = json.load(f)
+    else:
+        dados_partida = origem_dados
+
+    if isinstance(dados_partida, dict):
+        rodadas = list(dados_partida.get("rodadas") or [])
+        modo_cod = dados_partida.get("modo", "FOTO")
+        resumo = dados_partida.get("resumo") or RegistroPartidas.calcular_resumo(rodadas)
+    else:
+        rodadas = list(dados_partida or [])
+        modo_cod = "FOTO"
+        resumo = RegistroPartidas.calcular_resumo(rodadas)
+
+    pontos = resumo.get("pontos", 0)
+    maximo = resumo.get("maximo", PONTUACAO_MAXIMA)
+    nivel = resumo.get("nivel")
+    titulo = resumo.get("titulo")
+    if nivel is None or not titulo:
+        nivel, titulo = obter_nivel(pontos)
+
+    acertos = resumo.get("acertos", sum(1 for r in rodadas if r.get("acertou")))
+    total_rodadas = resumo.get("fases", len(rodadas))
+    erros = total_rodadas - acertos
+    dist_media = resumo.get("distancia_media_cm")
+
+    if compacto:
+        dist_str = f"{dist_media}cm" if dist_media is not None else "S/eco"
+        linhas = [
+            f"🎮 *LiteralMente 2.0* 🏆 *{pontos}/{maximo} XP*",
+            f"🎖️ *Nv.{nivel}:* {titulo}",
+            f"✅ *Acertos:* {acertos} | ❌ *Erros:* {erros} | 📏 *Med:* {dist_str}",
+            "*Rodadas (Conf. Sensor):*",
+        ]
+        for idx, r in enumerate(rodadas, start=1):
+            fase = r.get("fase", idx)
+            acertou = bool(r.get("acertou"))
+            dist_cm = r.get("distancia_cm")
+            peso = float(r["peso"]) if r.get("peso") is not None else calcular_peso_confianca(dist_cm)[0]
+            pts = r.get("pontos") if r.get("pontos") is not None else (int(10 * peso) if acertou else 0)
+            ic = "✅" if acertou else "❌"
+            conf = "Alta" if peso >= 2.0 else ("Media" if peso >= 1.5 else "Baixa")
+            d_txt = f"{dist_cm}cm" if dist_cm is not None else "S/eco"
+            linhas.append(f"*R{fase}:* {ic} {conf} ({d_txt}) +{pts}")
+        return "\n".join(linhas)
+
+    taxa_acerto = int(round((acertos / total_rodadas) * 100)) if total_rodadas else 0
+    nome_modo = (
+        "Detetive Vocal (Vídeos)"
+        if str(modo_cod).upper() == "VIDEO"
+        else "Decifrador de Indiretas (Fotos)"
+    )
+    dist_media_str = f"{dist_media} cm" if dist_media is not None else "Sem eco (Timeout)"
+    tempo_medio_ms = resumo.get("tempo_medio_ms")
+    tempo_medio_str = f"{tempo_medio_ms / 1000:.1f}s" if tempo_medio_ms is not None else "N/D"
+
+    qtd_alta = sum(1 for r in rodadas if (r.get("peso") or 1.0) >= 2.0)
+    qtd_media = sum(1 for r in rodadas if (r.get("peso") or 1.0) == 1.5)
+    qtd_baixa = len(rodadas) - qtd_alta - qtd_media
+
+    linhas = [
+        "🎮 *LiteralMente 2.0 — Relatório da Partida* 🧠✨",
+        f"🕹️ *Modo Jogado:* _{nome_modo}_",
+        "",
+        "📊 *Resumo Geral de Desempenho:*",
+        f"🏆 *Pontuação Total:* *{pontos} / {maximo} XP*",
+        f"🎖️ *Classificação:* *Nível {nivel} — {titulo}*",
+        f"✅ *Acertos:* *{acertos}* | ❌ *Erros:* *{erros}* _(Aproveitamento: {taxa_acerto}%)_",
+        f"📏 *Distância Média (Sensor):* *{dist_media_str}*",
+        f"⏱️ *Tempo Médio de Resposta:* *{tempo_medio_str}*",
+        f"🎯 *Perfil de Confiança:* {qtd_alta} Alta · {qtd_media} Média · {qtd_baixa} Baixa",
+        "",
+        f"📋 *Detalhamento das {len(rodadas)} Rodadas:*",
+    ]
+
+    for idx, r in enumerate(rodadas, start=1):
+        fase = r.get("fase", idx)
+        acertou = bool(r.get("acertou"))
+        dist_cm = r.get("distancia_cm")
+        peso = float(r["peso"]) if r.get("peso") is not None else calcular_peso_confianca(dist_cm)[0]
+        pts = r.get("pontos") if r.get("pontos") is not None else (int(10 * peso) if acertou else 0)
+
+        icone_res = "✅ *Acerto*" if acertou else "❌ *Erro*"
+        dist_info = f"{dist_cm} cm" if dist_cm is not None else "Sem eco"
+        if peso >= 2.0:
+            icone_conf = "🟢 *Alta confiança*"
+        elif peso >= 1.5:
+            icone_conf = "🟡 *Média confiança*"
+        else:
+            icone_conf = "🟠 *Baixa confiança*"
+
+        linhas.append(
+            f"• *Rodada {fase}:* {icone_res} | {icone_conf} _({dist_info}, {peso:.1f}x)_ ➡️ *+{pts} XP*"
+        )
+
+    if not rodadas:
+        linhas.append("• _Nenhuma rodada registrada na partida._")
+
+    if taxa_acerto >= 70 and qtd_alta >= qtd_baixa:
+        analise_tutor = (
+            "Excelente engajamento! O jogador manteve proximidade e segurança ao responder, "
+            "demonstrando ótima compreensão das expressões figuradas e prosódia."
+        )
+    elif taxa_acerto >= 50:
+        analise_tutor = (
+            "Bom desempenho! O jogador compreendeu boa parte das situações sociais. "
+            "Vale revisar juntos as rodadas com erro ou menor confiança espacial."
+        )
+    else:
+        analise_tutor = (
+            "Partida importante para aprendizado! Recomendamos conversar de forma acolhedora "
+            "sobre as pistas visuais/vocais das rodadas para reforçar a segurança na próxima sessão."
+        )
+
+    linhas.extend([
+        "",
+        "💡 *Análise para o Tutor:*",
+        f"_{analise_tutor}_",
+    ])
+    return "\n".join(linhas)
+
+
+def formatar_relatorio_whatsapp_qr(origem_dados: str | dict | list) -> str:
+    """Atalho para a versao compacta do relatorio otimizada para QR Code."""
+    return formatar_relatorio_whatsapp(origem_dados, compacto=True)
+
+
+def gerar_link_whatsapp(mensagem: str, telefone: str | None = None) -> str:
+    """Gera o link oficial wa.me com o numero do tutor e o relatorio formatado."""
+    fone = re.sub(r"\D", "", (telefone if telefone is not None else WPP_TUTOR_PHONE))
+    texto_codificado = urllib.parse.quote(mensagem, safe="*:()+-/|,")
+    return f"https://wa.me/{fone}?text={texto_codificado}"
+
+
+def gerar_url_qr_whatsapp(wa_url: str, tamanho: int = 360) -> str:
+    """Gera a URL HTTP da imagem vetorial (SVG) do QR Code (ECC=L para leitura imediata)."""
+    dados_codificados = urllib.parse.quote(wa_url, safe="")
+    return f"https://api.qrserver.com/v1/create-qr-code/?format=svg&size={tamanho}x{tamanho}&ecc=L&margin=2&data={dados_codificados}"
+
+
+def montar_dados_qr_whatsapp(origem_dados: str | dict | list, telefone: str | None = None) -> dict:
+    """Monta os textos (completo e compacto) e as URLs wa.me e QR Code sem duplicacao."""
+    fone = (telefone if telefone is not None else WPP_TUTOR_PHONE).strip()
+    msg_completa = formatar_relatorio_whatsapp(origem_dados, compacto=False)
+    msg_qr = formatar_relatorio_whatsapp(origem_dados, compacto=True)
+    wa_url = gerar_link_whatsapp(msg_completa, telefone=fone)
+    wa_url_qr = gerar_link_whatsapp(msg_qr, telefone=fone)
+    return {
+        "telefone": fone,
+        "texto": msg_completa,
+        "texto_qr": msg_qr,
+        "wa_url": wa_url,
+        "qr_url": gerar_url_qr_whatsapp(wa_url_qr),
+    }
+
+
+def _enviar_http_whatsapp_sync(
+    mensagem: str,
+    api_url: str | None = None,
+    telefone: str | None = None,
+    api_key: str | None = None,
+    timeout_s: float | None = None,
+) -> tuple[int, str]:
+    """
+    Executa a requisicao HTTP sincrona usando apenas bibliotecas nativas (urllib.request).
+    Deve ser invocada dentro de uma thread separada via run_in_executor / asyncio.to_thread
+    para nunca bloquear o event loop do asyncio.
+    """
+    url = (api_url if api_url is not None else WPP_API_URL).strip()
+    fone = (telefone if telefone is not None else WPP_TUTOR_PHONE).strip()
+    chave = (api_key if api_key is not None else WPP_API_KEY).strip()
+    limite = float(timeout_s if timeout_s is not None else WPP_TIMEOUT_S)
+
+    if not url:
+        raise ValueError("URL da API do WhatsApp não configurada (WPP_API_URL vazia).")
+
+    url_lower = url.lower()
+    if "qrserver.com" in url_lower or "create-qr-code" in url_lower:
+        wa_url = gerar_link_whatsapp(mensagem, telefone=fone)
+        req = urllib.request.Request(
+            gerar_url_qr_whatsapp(wa_url),
+            headers={"User-Agent": "LiteralMente-2.0-Backend/1.0"},
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=limite) as resp:
+            status = getattr(resp, "status", None) or resp.getcode() or 200
+            raw_bytes = resp.read()
+            b64_img = base64.b64encode(raw_bytes).decode("ascii")
+            mime = "image/svg+xml" if raw_bytes.lstrip().startswith(b"<") else "image/png"
+            return int(status), f"data:{mime};base64,{b64_img}"
+
+    if "callmebot.com" in url_lower:
+        params = urllib.parse.urlencode({"phone": fone, "text": mensagem, "apikey": chave})
+        separador = "&" if "?" in url else "?"
+        req = urllib.request.Request(
+            f"{url}{separador}{params}",
+            headers={"User-Agent": "LiteralMente-2.0-Backend/1.0"},
+            method="GET",
+        )
+    else:
+        if "graph.facebook.com" in url_lower:
+            payload_dict = {
+                "messaging_product": "whatsapp",
+                "to": fone,
+                "type": "text",
+                "text": {"preview_url": False, "body": mensagem},
+            }
+        else:
+            payload_dict = {
+                "number": fone,
+                "phone": fone,
+                "to": fone,
+                "text": mensagem,
+                "message": mensagem,
+                "textMessage": {"text": mensagem},
+            }
+        corpo_json = json.dumps(payload_dict, ensure_ascii=False).encode("utf-8")
+        headers = {
+            "Content-Type": "application/json; charset=utf-8",
+            "User-Agent": "LiteralMente-2.0-Backend/1.0",
+        }
+        if chave:
+            headers["Authorization"] = f"Bearer {chave}"
+            headers["apikey"] = chave
+        req = urllib.request.Request(url, data=corpo_json, headers=headers, method="POST")
+
+    with urllib.request.urlopen(req, timeout=limite) as resp:
+        status = getattr(resp, "status", None) or resp.getcode() or 200
+        corpo_resp = resp.read().decode("utf-8", errors="ignore")
+        return int(status), corpo_resp
+
+
+async def enviar_relatorio_whatsapp_async(
+    origem_dados: str | dict | list,
+    api_url: str | None = None,
+    telefone: str | None = None,
+    api_key: str | None = None,
+    timeout_s: float | None = None,
+) -> bool:
+    """
+    Corrotina estritamente assincrona que le o JSON da partida, formata o relatorio
+    das 7 rodadas, transmite o link/QR Code para a interface WebSocket e dispara a
+    requisicao HTTP em uma thread separada (run_in_executor), com timeout e tratamento
+    robusto de excecoes.
+    """
+    limite = float(timeout_s if timeout_s is not None else WPP_TIMEOUT_S)
+    url_alvo = (api_url if api_url is not None else WPP_API_URL).strip().lower()
+    eh_modo_qr = "qrserver.com" in url_alvo or "create-qr-code" in url_alvo
+    try:
+        dados_qr = montar_dados_qr_whatsapp(origem_dados, telefone=telefone)
+        fone = dados_qr["telefone"]
+        wa_url = dados_qr["wa_url"]
+        print("📱 [WhatsApp] Preparando relatório e QR Code assíncrono para o tutor...")
+
+        await broadcast_ws(
+            "WPP_QR:" + json.dumps({"telefone": fone, "wa_url": wa_url, "qr_url": dados_qr["qr_url"]}, ensure_ascii=False)
+        )
+
+        loop = asyncio.get_running_loop()
+        futuro = loop.run_in_executor(
+            None,
+            _enviar_http_whatsapp_sync,
+            dados_qr["texto_qr"] if eh_modo_qr else dados_qr["texto"],
+            api_url,
+            fone,
+            api_key,
+            limite,
+        )
+        status, corpo_ou_img = await asyncio.wait_for(futuro, timeout=limite + 0.5)
+
+        if 200 <= status < 300:
+            if isinstance(corpo_ou_img, str) and corpo_ou_img.startswith("data:image/"):
+                await broadcast_ws(
+                    "WPP_QR:"
+                    + json.dumps(
+                        {"telefone": fone, "wa_url": wa_url, "qr_url": corpo_ou_img},
+                        ensure_ascii=False,
+                    )
+                )
+            print(f"✅ [WhatsApp] Relatório/QR Code processado com sucesso (HTTP {status})!")
+            return True
+
+        print(
+            f"⚠️ [WhatsApp] Serviço retornou status inesperado (HTTP {status}). "
+            "O jogo continuará rodando normalmente."
+        )
+        return False
+
+    except (asyncio.TimeoutError, socket.timeout, TimeoutError):
+        print(
+            f"⚠️ [WhatsApp] Limite de tempo excedido ({limite:.1f}s) ao contatar o serviço HTTP. "
+            "O jogo continuará rodando normalmente."
+        )
+    except urllib.error.HTTPError as e:
+        print(
+            f"⚠️ [WhatsApp] Instabilidade ou erro no serviço HTTP (HTTP {e.code}: {e.reason}). "
+            "O jogo continuará rodando normalmente."
+        )
+    except urllib.error.URLError as e:
+        print(
+            f"⚠️ [WhatsApp] Queda de conexão ou serviço indisponível ({e.reason}). "
+            "O jogo continuará rodando normalmente."
+        )
+    except Exception as e:
+        print(
+            f"⚠️ [WhatsApp] Erro inesperado ao processar relatório ({type(e).__name__}: {e}). "
+            "O jogo continuará rodando normalmente."
+        )
+    return False
+
+
+def obter_json_partida_para_envio(
+    caminho_salvo: str | None = None,
+    pasta_dados: str | None = None,
+    pasta_exemplo: str | None = None,
+) -> str | None:
+    """
+    Define a ordem de prioridade para selecao do arquivo JSON da partida a ser enviado:
+    1. O arquivo JSON recem-gravado ao finalizar a partida atual (caminho_salvo em dados/partidas/).
+    2. O arquivo JSON mais recente disponivel em dados/partidas/ (PASTA_DADOS).
+    3. Fallback para o arquivo JSON mais recente em dados/exemplo/ (PASTA_EXEMPLO),
+       caso ainda nao exista nenhuma partida em dados/partidas/.
+    """
+    if caminho_salvo and os.path.isfile(caminho_salvo):
+        return caminho_salvo
+
+    pasta_dados = ( registro.pasta if (pasta_dados is None and registro is not None) else (PASTA_DADOS if pasta_dados is None else pasta_dados) )
+    pasta_exemplo = PASTA_EXEMPLO if pasta_exemplo is None else pasta_exemplo
+
+    for pasta in (pasta_dados, pasta_exemplo):
+        if pasta and os.path.isdir(pasta):
+            arquivos = sorted(
+                (f for f in os.listdir(pasta) if f.endswith(".json")),
+                reverse=True,
+            )
+            if arquivos:
+                return os.path.join(pasta, arquivos[0])
+    return None
+
+
+def disparar_relatorio_whatsapp(origem_dados: str | dict | list | None = None):
+    """
+    Agenda o envio assincrono do relatorio em background (fire-and-forget seguro)
+    a partir do arquivo JSON da partida salvo em disco (ou dicionario estruturado),
+    sem bloquear a recepcao serial nem o broadcast WebSocket.
+    """
+    global ultima_tarefa_wpp
+    if not WPP_HABILITADO:
+        return None
+    if origem_dados is None:
+        origem_dados = obter_json_partida_para_envio()
+    if not origem_dados:
+        return None
+    try:
+        loop = asyncio.get_running_loop()
+        tarefa = loop.create_task(enviar_relatorio_whatsapp_async(origem_dados))
+        tarefas_wpp_pendentes.add(tarefa)
+        tarefa.add_done_callback(tarefas_wpp_pendentes.discard)
+        ultima_tarefa_wpp = tarefa
+        return tarefa
+    except RuntimeError:
+        return None
+
+
+# =====================================================================
 # API JSON do dashboard (funcao pura, testavel sem rede)
 # =====================================================================
 def _carregar_partidas(pasta: str) -> list:
@@ -486,6 +885,19 @@ def rotear_api(metodo: str, caminho: str, corpo: bytes = b"",
 
     if metodo == "GET" and partes == ["estado"]:
         return 200, (reg.estado() if reg else {"ativa": False})
+
+    if metodo == "GET" and partes == ["whatsapp-qr"]:
+        arq_json = obter_json_partida_para_envio(pasta_dados=pasta_dados, pasta_exemplo=pasta_exemplo)
+        if not arq_json:
+            return 404, {"erro": "nenhuma partida disponível para gerar o QR Code"}
+        dados_qr = montar_dados_qr_whatsapp(arq_json)
+        return 200, {
+            "ok": True,
+            "telefone": dados_qr["telefone"],
+            "texto": dados_qr["texto"],
+            "wa_url": dados_qr["wa_url"],
+            "qr_url": dados_qr["qr_url"],
+        }
 
     if metodo == "GET" and partes == ["partidas"]:
         partidas = _carregar_partidas(pasta_dados)
@@ -621,9 +1033,15 @@ async def processar_fluxo_caracteres(texto: str):
                 "I": "TELA TÍTULO (cartucho inserido ou reset de partida pelo botão de sistema)",
             }
             print(f"🎮 [Evento Jogo] FPGA enviou: '{ch}' -> {nomes.get(ch, ch)}")
+            caminho_salvo = None
             if registro is not None:
-                registro.evento(ch)
+                caminho_salvo = registro.evento(ch)
             await broadcast_ws(ch)
+
+            if ch == "F":
+                caminho_json_envio = obter_json_partida_para_envio(caminho_salvo)
+                if caminho_json_envio is not None:
+                    disparar_relatorio_whatsapp(caminho_json_envio)
 
 
 # =====================================================================
@@ -760,13 +1178,36 @@ async def tratar_cliente_http(reader: asyncio.StreamReader, writer: asyncio.Stre
 
 
 async def main():
-    global PASTA_DADOS, registro
+    global PASTA_DADOS, registro, WPP_HABILITADO, WPP_API_URL, WPP_TUTOR_PHONE, WPP_API_KEY, WPP_TIMEOUT_S
     argv = sys.argv[1:]
     if "--dados" in argv:
         i = argv.index("--dados")
         if i + 1 < len(argv):
             PASTA_DADOS = os.path.abspath(argv[i + 1])
             del argv[i:i + 2]
+    if "--wpp-url" in argv:
+        i = argv.index("--wpp-url")
+        if i + 1 < len(argv):
+            WPP_API_URL = argv[i + 1]
+            del argv[i:i + 2]
+    if "--wpp-phone" in argv:
+        i = argv.index("--wpp-phone")
+        if i + 1 < len(argv):
+            WPP_TUTOR_PHONE = argv[i + 1]
+            del argv[i:i + 2]
+    if "--wpp-key" in argv:
+        i = argv.index("--wpp-key")
+        if i + 1 < len(argv):
+            WPP_API_KEY = argv[i + 1]
+            del argv[i:i + 2]
+    if "--wpp-timeout" in argv:
+        i = argv.index("--wpp-timeout")
+        if i + 1 < len(argv):
+            WPP_TIMEOUT_S = float(argv[i + 1])
+            del argv[i:i + 2]
+    if "--sem-wpp" in argv:
+        WPP_HABILITADO = False
+        argv.remove("--sem-wpp")
     modo_mock = "--mock" in argv or "--sim" in argv
     args_porta = [a for a in argv if not a.startswith("-")]
     porta_serial = args_porta[0] if args_porta else "/dev/ttyUSB0"

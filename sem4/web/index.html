@@ -133,27 +133,38 @@
 
             <!-- ============ FIM DE JOGO (TELA DE STATUS) ============ -->
             <section id="screen-end" class="screen fundo-tiles">
-                <div class="status px-win">
-                    <p class="status__sub rotulo">FIM DE JOGO · <span id="end-modo">DECIFRADOR</span></p>
-                    <h2 class="status__titulo" id="end-rpg-rank">Explorador Iniciante</h2>
-                    <div class="status__nivel">
-                        <span class="nivel-chip rotulo" id="end-rpg-level">NV. 1</span>
-                        <div id="end-energia" class="energia--grande"></div>
-                        <span class="rotulo" id="end-rpg-total-label">0/140 XP</span>
+                <div class="fim-painel">
+                    <div class="status px-win">
+                        <p class="status__sub rotulo">FIM DE JOGO · <span id="end-modo">DECIFRADOR</span></p>
+                        <h2 class="status__titulo" id="end-rpg-rank">Explorador Iniciante</h2>
+                        <div class="status__nivel">
+                            <span class="nivel-chip rotulo" id="end-rpg-level">NV. 1</span>
+                            <div id="end-energia" class="energia--grande"></div>
+                            <span class="rotulo" id="end-rpg-total-label">0/140 XP</span>
+                        </div>
+                        <div class="status__estrelas" id="end-estrelas" aria-label="Resultado por fase"></div>
+                        <p class="status__legenda rotulo">
+                            <span class="leg leg--alta"></span>perto ×2.0
+                            <span class="leg leg--media"></span>médio ×1.5
+                            <span class="leg leg--baixa"></span>longe ×1.0
+                            <span class="leg leg--vazia"></span>não acertou
+                        </p>
+                        <div class="status__grade">
+                            <div class="px-box"><span class="rotulo">XP</span><strong id="final-score">0</strong></div>
+                            <div class="px-box"><span class="rotulo">Acertos</span><strong><span id="final-correct">0</span>/<span id="final-total">0</span></strong></div>
+                            <div class="px-box"><span class="rotulo">Dist. média</span><strong id="final-dist">--</strong></div>
+                        </div>
+                        <p class="status__dica">Análise completa no <strong>Diário de Aventura</strong>: localhost:8000/dashboard</p>
                     </div>
-                    <div class="status__estrelas" id="end-estrelas" aria-label="Resultado por fase"></div>
-                    <p class="status__legenda rotulo">
-                        <span class="leg leg--alta"></span>perto ×2.0
-                        <span class="leg leg--media"></span>médio ×1.5
-                        <span class="leg leg--baixa"></span>longe ×1.0
-                        <span class="leg leg--vazia"></span>não acertou
-                    </p>
-                    <div class="status__grade">
-                        <div class="px-box"><span class="rotulo">XP</span><strong id="final-score">0</strong></div>
-                        <div class="px-box"><span class="rotulo">Acertos</span><strong><span id="final-correct">0</span>/<span id="final-total">0</span></strong></div>
-                        <div class="px-box"><span class="rotulo">Dist. média</span><strong id="final-dist">--</strong></div>
+
+                    <div class="wpp-qr px-win" id="end-wpp-card">
+                        <p class="wpp-qr__titulo rotulo">RELATÓRIO WHATSAPP</p>
+                        <div class="wpp-qr__moldura px-box">
+                            <img id="end-wpp-qr-img" class="wpp-qr__img" alt="QR Code do relatório WhatsApp">
+                        </div>
+                        <p class="wpp-qr__instrucao">Escaneie com o celular para enviar o relatório ao tutor</p>
+                        <a id="end-wpp-link" class="wpp-qr__botao rotulo" href="#" target="_blank" rel="noopener">ABRIR NO WHATSAPP</a>
                     </div>
-                    <p class="status__dica">Análise completa no <strong>Diário de Aventura</strong>: localhost:8000/dashboard</p>
                 </div>
                 <p class="aperte aperte--fim rotulo">APERTE QUALQUER BOTÃO PARA JOGAR DE NOVO</p>
             </section>
