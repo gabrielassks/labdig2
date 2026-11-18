@@ -338,10 +338,21 @@ body { user-select: none; }
 .opcoes {
   flex: 1;
   display: grid;
-  grid-template-rows: repeat(4, 1fr);
+  grid-template-rows: repeat(4, 1fr) auto;
   gap: 12px;
   min-width: 0;
 }
+/* Lembrete: a distancia da mao ao sensor indica a confianca na resposta */
+.lembrete-conf {
+  margin: 0;
+  padding: 6px 9px;
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: center;
+  color: var(--ink-2);
+  background: var(--paper-2);
+}
+.lembrete-conf strong { color: var(--ink); }
 .option-card {
   display: flex;
   align-items: center;
@@ -548,7 +559,7 @@ body { user-select: none; }
 .aperte--fim { top: auto; bottom: 21px; font-size: 15px; }
 
 /* ---------------------------------------------------------------------
-   Rodape: medidor de energia + sensor
+   Rodape: medidor de pontuacao + sensor
    --------------------------------------------------------------------- */
 .hud-rodape {
   position: absolute;

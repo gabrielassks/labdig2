@@ -1,6 +1,6 @@
 /**
  * LiteralMente 2.0 - Logica do jogo (Semana 3)
- * Selecao de modos (M/V) + Sensor HC-SR04 + Pontuacao Ponderada (RF2) + Barra de Energia (RF3)
+ * Selecao de modos (M/V) + Sensor HC-SR04 + Pontuacao Ponderada (RF2) + Barra de Pontuacao (RF3)
  *
  * Protocolo recebido da FPGA (ou do simulador), via servidor.py -> WebSocket:
  *   'R'        reset: tela escura 'insira o cartucho para iniciar'
@@ -147,7 +147,7 @@ async function initDatabase() {
 
 /**
  * Troca de tela. 'feedback' nao e uma tela separada: abre a sobreposicao
- * por cima da tela de pergunta (o medidor de energia continua visivel).
+ * por cima da tela de pergunta (o medidor de pontuação continua visivel).
  */
 function transitionTo(screenName) {
     isAnimating = true;
@@ -177,7 +177,7 @@ function obterNivelBarraPontuacao(xpTotal) {
 /**
  * Atualiza e anima a Barra de Pontuação estilo RPG (RF3).
  * Equivalente a PC_animar_barra_de_pontuacao(pts_rodada, peso_confianca):
- * o medidor de energia do rodapé enche bloco a bloco.
+ * o medidor de pontuação do rodapé enche bloco a bloco.
  */
 function animarBarraDePontuacao(ptsRodada = 0, pesoConfianca = 1.0, nivelTexto = '') {
     const infoNivel = obterNivelBarraPontuacao(weightedScoreTotal);

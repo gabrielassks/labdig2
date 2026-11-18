@@ -4,7 +4,7 @@ Guia curto da interface do jogo (`index.html`) e do dashboard (`dashboard.html`)
 
 ## Conceito
 
-"Console de cartucho aconchegante": estética 16-bit (referências: EarthBound e Celeste), ligada ao protótipo físico da equipe (console, cartucho e controle). Os modos de jogo são **cartuchos**, a pontuação é um **medidor de energia** de RPG e as perguntas aparecem em **caixas de diálogo** narradas pelo mascote **Lumi**.
+"Console de cartucho aconchegante": estética 16-bit (referências: EarthBound e Celeste), ligada ao protótipo físico da equipe (console, cartucho e controle). Os modos de jogo são **cartuchos**, a pontuação é um **medidor de pontuação** (barra de XP) de RPG e as perguntas aparecem em **caixas de diálogo** narradas pelo mascote **Lumi**.
 
 Evitamos de propósito: degradês suaves e degradê em texto, blur/vidro, sombras difusas, cantos arredondados, emojis e fontes geométricas modernas.
 
@@ -17,7 +17,7 @@ Evitamos de propósito: degradês suaves e degradê em texto, blur/vidro, sombra
 | `--paper` / `--paper-2` | `#FFF6E5` / `#F3E0C2` | caixas de diálogo e a sombra delas |
 | `--lilac` / `--lilac-2` | `#C9B8E8` / `#A595D1` | fundo e padrão do fundo |
 | `--sky` | `#A8D8EA` | céu, modo Detetive Vocal |
-| `--mint` / `--mint-2` | `#B5E2C4` / `#6FB98F` | acerto, alta confiança, energia |
+| `--mint` / `--mint-2` | `#B5E2C4` / `#6FB98F` | acerto, alta confiança, pontuação |
 | `--butter` | `#FFE08A` | XP, seleção, média confiança |
 | `--peach` | `#FFC9A3` | horizonte, sombra do título |
 | `--rose` | `#F6B5C6` | erro (suave), baixa confiança |
@@ -45,8 +45,9 @@ Nada depende de internet: sem Google Fonts e sem scripts remotos.
 | Componente | Onde | Arquivo |
 |---|---|---|
 | Sprites desenhados à mão (matrizes de caracteres → canvas) | Lumi, coração, estrelas, cartuchos, cursor, check/x, nuvem, tile do fundo | `js/sprites.js` |
-| Medidor de energia: 20 blocos para 140 XP, enche bloco a bloco, marcas em 35/70/105 XP (= limiares de nível) | rodapé da pergunta, tela final | `js/pixel-ui.js` (`MedidorEnergia`) |
+| Medidor de pontuação (rótulo PONTUAÇÃO no rodapé): 20 blocos para 140 XP, enche bloco a bloco, marcas em 35/70/105 XP (= limiares de nível) | rodapé da pergunta, tela final | `js/pixel-ui.js` (`MedidorEnergia`) |
 | Indicador de proximidade (3 blocos: perto ×2.0, médio ×1.5, longe ×1.0) | rodapé | `css/pixel-base.css` (`.prox`) |
+| Lembrete de confiança ("quanto mais certeza, mais perto do sensor" + legenda de pesos) | abaixo das opções da pergunta | `style.css` (`.lembrete-conf`) |
 | Caixa de diálogo com efeito de digitação (≤ 0,8 s) | enunciado, seleção de modo | `digitarTexto` |
 | Medidor de FPS (tecla **F**): mostra FPS atual, mínimo e médio, e "RF3 OK" se o mínimo for ≥ 30 | qualquer tela | `MedidorFPS` |
 | Gráficos pixel (degraus, barras em blocos, mapa de calor) | dashboard | `js/pixel-charts.js` |
