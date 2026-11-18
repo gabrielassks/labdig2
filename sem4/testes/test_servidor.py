@@ -392,5 +392,72 @@ class TestRelatorioWhatsApp(BaseRegistro):
         self.assertEqual(c1, c3)
 
 
+class TestRelatorioMqtt(BaseRegistro):
+    _gerar_dados_7_rodadas = TestRelatorioWhatsApp._gerar_dados_7_rodadas
+
+    def setUp(self):
+        super().setUp()
+        servidor.MQTT_HABILITADO = True
+        servidor.WPP_HABILITADO = False
+        servidor.RELATORIO_HOST = "192.168.0.10"
+
+    def tearDown(self):
+        servidor.RELATORIO_HOST = ""
+        servidor.WPP_HABILITADO = True
+        super().tearDown()
+
+    def test_montar_relatorio_mqtt(self):
+        dados = self._gerar_dados_7_rodadas()
+        rel = servidor.montar_relatorio_mqtt(dados)
+        self.assertEqual(rel["id"], dados["id"])
+        self.assertEqual(rel["resumo"]["pontos"], 75)
+        self.assertEqual(len(rel["rodadas"]), 7)
+        self.assertTrue(rel["analise"])
+        self.assertIn("75 / 140 XP", rel["texto"])
+
+    def test_gatilho_no_f_publica_com_retain_e_avisa_ws(self):
+        from unittest import mock
+        mensagens = []
+
+        async def captura(msg):
+            mensagens.append(msg)
+
+        publicado = {}
+
+        def falso_publicar(topico, payload, timeout_s=None):
+            publicado.update(topico=topico, payload=json.loads(payload))
+
+        async def rodar():
+            await servidor.processar_fluxo_caracteres("MS")
+            for i in range(7):
+                await servidor.processar_fluxo_caracteres("1D020\r\n")
+                await servidor.processar_fluxo_caracteres("P" if i < 6 else "F")
+            self.assertTrue(await servidor.ultima_tarefa_mqtt)
+
+        with mock.patch.object(servidor, "_publicar_mqtt_sync", falso_publicar), \
+                mock.patch.object(servidor, "broadcast_ws", captura), \
+                contextlib.redirect_stdout(io.StringIO()):
+            asyncio.run(rodar())
+        self.assertTrue(publicado["topico"].startswith("literalmente/relatorios/"))
+        self.assertEqual(publicado["payload"]["id"], publicado["topico"].split("/")[-1])
+        qr = [m for m in mensagens if m.startswith("RELATORIO_QR:")]
+        self.assertEqual(len(qr), 1)
+        self.assertIn("192.168.0.10:8000/web/relatorio.html?id=", json.loads(qr[0][13:])["url"])
+
+    def test_broker_fora_do_ar_nao_levanta(self):
+        from unittest import mock
+        dados = self._gerar_dados_7_rodadas()
+        for erro in (ConnectionRefusedError("recusado"), TimeoutError("lento"), RuntimeError("sem paho")):
+            with mock.patch.object(servidor, "_publicar_mqtt_sync", side_effect=erro), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertFalse(asyncio.run(servidor.publicar_relatorio_mqtt_async(dados)))
+
+    def test_api_relatorio_qr(self):
+        status, corpo = servidor.rotear_api("GET", "/api/relatorio-qr", pasta_dados=self.pasta)
+        self.assertEqual(status, 200)
+        self.assertIn("/web/relatorio.html?id=", corpo["url"])
+        self.assertTrue(corpo["qr_url"].startswith("https://api.qrserver.com/"))
+
+
 if __name__ == "__main__":
     unittest.main()

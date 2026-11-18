@@ -161,6 +161,19 @@ http://localhost:8000/web/dashboard.html?aba=progresso
 
 ---
 
+## Relatório no celular (QR Code + MQTT)
+
+Ao fim da partida, a tela final mostra um QR Code. Quem escanear abre o relatório no celular e pode salvá-lo em PDF. O servidor publica o relatório no Mosquitto (tópico `literalmente/relatorios/<id>`, com *retain*) e a página `web/relatorio.html` o lê por MQTT sobre WebSocket; se o broker falhar, ela usa `/api/partidas/<id>`.
+
+1. Instale o Mosquitto (Windows: instalador do mosquitto.org; Linux: `sudo apt install mosquitto`) e `pip install -r requirements.txt`.
+2. Suba o broker: `INICIAR_MOSQUITTO_WINDOWS.bat` (ou `mosquitto -c mosquitto/mosquitto.conf -v`).
+3. Suba o servidor normalmente. O PC e o celular precisam estar no **mesmo Wi-Fi**; libere as portas 8000 e 9001 no firewall.
+4. Se o IP detectado estiver errado (ex.: WSL2), use `python servidor.py --mock --ip-publico <IP do PC>`.
+
+Flags: `--mqtt-host`, `--ip-publico`, `--sem-mqtt`. O envio por WhatsApp segue disponível, mas desligado por padrão (`--wpp`).
+
+---
+
 ## Testes
 
 Da raiz do repositório (`labdig2`):

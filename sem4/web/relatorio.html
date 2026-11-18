@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Relatorio-LiteralMente</title>
+    <link rel="icon" href="../assets/logo.png">
+    <link rel="stylesheet" href="css/pixel-base.css?v=3">
+    <style>
+        body { padding: 14px; max-width: 560px; margin: 0 auto; }
+        h1 { font-size: 1.3rem; margin: 0 0 4px; }
+        .sub, .status { font-size: .85rem; color: var(--ink-2); margin: 0 0 12px; }
+        .bloco { padding: 12px; margin-bottom: 12px; }
+        .placar { font-size: 2rem; margin: 4px 0; }
+        .grade { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .rodada { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 2px dashed var(--lilac); font-size: .9rem; }
+        .rodada:last-child { border-bottom: 0; }
+        .btn { display: block; width: 100%; padding: 14px; margin-top: 8px; font: inherit; background: var(--btn-green); color: var(--ink); border: 3px solid var(--ink); cursor: pointer; }
+        .oculto { display: none; }
+        @media print {
+            body { background: #fff; padding: 0; }
+            .btn, .status { display: none; }
+            .px-win, .px-box { box-shadow: none; }
+        }
+    </style>
+</head>
+
+<body>
+    <h1 class="rotulo">Relatório da Partida</h1>
+    <p class="sub" id="sub">LiteralMente 2.0</p>
+    <p class="status" id="status">Conectando…</p>
+
+    <main id="relatorio" class="oculto">
+        <section class="px-win bloco">
+            <p class="rotulo">Pontuação</p>
+            <p class="placar" id="r-pontos">--</p>
+            <p id="r-nivel"></p>
+            <div class="grade">
+                <div class="px-box bloco"><span class="rotulo">Acertos</span><br><strong id="r-acertos">--</strong></div>
+                <div class="px-box bloco"><span class="rotulo">Erros</span><br><strong id="r-erros">--</strong></div>
+                <div class="px-box bloco"><span class="rotulo">Dist. média</span><br><strong id="r-dist">--</strong></div>
+                <div class="px-box bloco"><span class="rotulo">Tempo médio</span><br><strong id="r-tempo">--</strong></div>
+            </div>
+        </section>
+        <section class="px-win bloco">
+            <p class="rotulo">Rodadas</p>
+            <div id="r-rodadas"></div>
+        </section>
+        <section class="px-win bloco">
+            <p class="rotulo">Análise para o tutor</p>
+            <p id="r-analise"></p>
+        </section>
+        <button class="btn rotulo" id="btn-pdf" type="button">SALVAR PDF</button>
+    </main>
+
+    <script src="js/vendor/mqtt.min.js"></script>
+    <script src="js/relatorio.js?v=1"></script>
+</body>
+
+</html>

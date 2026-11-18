@@ -490,24 +490,21 @@ function avancarFase() {
     }
 }
 
-function aplicarDadosQrWhatsApp(dados) {
+function aplicarDadosQrRelatorio(dados) {
     if (!dados) return;
-    const img = document.getElementById('end-wpp-qr-img');
-    const link = document.getElementById('end-wpp-link');
+    const img = document.getElementById('end-relatorio-qr-img');
+    const link = document.getElementById('end-relatorio-link');
     if (img && dados.qr_url) img.src = dados.qr_url;
-    if (link && dados.wa_url) link.href = dados.wa_url;
+    if (link && dados.url) link.href = dados.url;
 }
 
-function atualizarQrCodeWhatsApp() {
-    fetch('/api/whatsapp-qr')
+function atualizarQrCodeRelatorio() {
+    fetch('/api/relatorio-qr')
         .then(r => (r.ok ? r.json() : Promise.reject()))
-        .then(dados => aplicarDadosQrWhatsApp(dados))
+        .then(dados => aplicarDadosQrRelatorio(dados))
         .catch(() => {
-            // Fallback local caso aberto sem servidor Python
-            const texto = `🎮 *LiteralMente 2.0*\n🏆 *Pontos:* ${weightedScoreTotal}/140 XP\n✅ *Acertos:* ${correctAnswersCount}/${totalPlaysCount}`;
-            const waUrl = `https://wa.me/5511981664304?text=${encodeURIComponent(texto)}`;
-            const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?format=svg&size=360x360&ecc=L&margin=2&data=${encodeURIComponent(waUrl)}`;
-            aplicarDadosQrWhatsApp({ wa_url: waUrl, qr_url: qrUrl });
+            const link = document.getElementById('end-relatorio-link');
+            if (link) link.textContent = 'SERVIDOR OFFLINE';
         });
 }
 
@@ -540,7 +537,7 @@ function finishGame() {
         }
     }
 
-    atualizarQrCodeWhatsApp();
+    atualizarQrCodeRelatorio();
     animarBarraDePontuacao(0, 1.0, 'Partida concluída');
     transitionTo('end');
     if (medidorFim) {
@@ -603,8 +600,8 @@ function configurarModo(modo) {
  */
 function tratarComandoFPGA(comando) {
     if (comando.startsWith('MODE:')) { configurarModo(comando.substring(5)); return; }
-    if (comando.startsWith('WPP_QR:')) {
-        try { aplicarDadosQrWhatsApp(JSON.parse(comando.substring(7))); } catch (_) {}
+    if (comando.startsWith('RELATORIO_QR:')) {
+        try { aplicarDadosQrRelatorio(JSON.parse(comando.substring(13))); } catch (_) {}
         return;
     }
     console.log(`Comando processado: ${comando}`);
@@ -828,7 +825,7 @@ window.addEventListener('load', () => {
         if (modoHardware !== 'REAL' && currentScreen === 'start' && !isAnimating) dispararPacoteMock('M');
     });
     screens.end.addEventListener('click', (e) => {
-        if (e.target.closest('#end-wpp-card')) return;
+        if (e.target.closest('#end-relatorio-card')) return;
         if (modoHardware !== 'REAL' && currentScreen === 'end' && !isAnimating) dispararPacoteMock('M');
     });
 

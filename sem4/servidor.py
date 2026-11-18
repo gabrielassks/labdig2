@@ -18,7 +18,10 @@ Recursos:
    e aceita comandos vindos do painel de simulacao do navegador via WebSocket!
 5. Registro de partidas (RegistroPartidas): cada partida vira um JSON em dados/partidas/
    (ou na pasta passada em --dados <pasta>), lido pelo dashboard via /api/partidas.
-6. Envio Assincrono de Relatorio para o WhatsApp do Tutor (Semana 4):
+6. Relatorio no celular (Semana 4): ao 'F', publica o relatorio por MQTT (Mosquitto, retain) em
+   literalmente/relatorios/<id>; o QR da tela final abre web/relatorio.html, que le o topico via
+   MQTT/WebSocket (ou /api/partidas/<id> como fallback) e permite salvar em PDF.
+   Opcional (desligado por padrao, use --wpp): envio ao WhatsApp do Tutor:
    - Ao receber o caractere de finalizacao ('F') da FPGA, formata um relatorio analitico e amigavel
      das 7 rodadas (acertos, erros, nivel de confianca do sensor HC-SR04 e pontuacao total) usando
      negrito e emojis do WhatsApp.
@@ -56,17 +59,34 @@ try:
 except ImportError:
     serial = None
 
+try:
+    import paho.mqtt.client as mqtt
+except ImportError:
+    mqtt = None
+
 PORTA_HTTP = 8000
 PORTA_WS = 8765
 BAUD_RATE = 115200
 
 # Configuracoes do Relatorio WhatsApp + QR Code (zero Docker / zero chave obrigatoria por padrao)
-WPP_HABILITADO = os.environ.get("WPP_HABILITADO", "1").strip().lower() not in ("0", "false", "no")
+WPP_HABILITADO = os.environ.get("WPP_HABILITADO", "0").strip().lower() not in ("0", "false", "no")
 WPP_API_URL = os.environ.get("WPP_API_URL", "https://api.qrserver.com/v1/create-qr-code/")
 WPP_TUTOR_PHONE = os.environ.get("WPP_TUTOR_PHONE", "5511981664304")  # Ex.: 5511981664304 (55=BR, 11=DDD, 981664304=numero)
 WPP_API_KEY = os.environ.get("WPP_API_KEY", "")
 WPP_TIMEOUT_S = float(os.environ.get("WPP_TIMEOUT_S", "5.0"))
 tarefas_wpp_pendentes = set()
+
+# Relatorio no celular via QR Code + MQTT (Mosquitto). O QR abre web/relatorio.html no celular,
+# que assina o topico do relatorio por MQTT sobre WebSocket (porta 9001 do broker).
+MQTT_HABILITADO = os.environ.get("MQTT_HABILITADO", "1").strip().lower() not in ("0", "false", "no")
+MQTT_HOST = os.environ.get("MQTT_HOST", "localhost")
+MQTT_PORTA = int(os.environ.get("MQTT_PORTA", "1883"))
+MQTT_PORTA_WS = int(os.environ.get("MQTT_PORTA_WS", "9001"))
+MQTT_TOPICO_BASE = os.environ.get("MQTT_TOPICO_BASE", "literalmente/relatorios")
+MQTT_TIMEOUT_S = float(os.environ.get("MQTT_TIMEOUT_S", "5.0"))
+RELATORIO_HOST = os.environ.get("RELATORIO_HOST", "")  # IP/host que vai no QR; vazio = detecta o IP da LAN
+tarefas_mqtt_pendentes = set()
+ultima_tarefa_mqtt = None
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..") if os.path.basename(os.path.dirname(os.path.abspath(__file__))) == "python" else os.path.dirname(os.path.abspath(__file__)))
 
@@ -467,6 +487,24 @@ def salvar_json(caminho: str, dados: dict):
 # =====================================================================
 # Envio Assincrono de Relatorio de Desempenho para o WhatsApp do Tutor
 # =====================================================================
+def analise_para_tutor(taxa_acerto: int, qtd_alta: int, qtd_baixa: int) -> str:
+    """Texto de analise para o tutor, compartilhado pelo relatorio WhatsApp e pelo MQTT."""
+    if taxa_acerto >= 70 and qtd_alta >= qtd_baixa:
+        return (
+            "Excelente engajamento! O jogador manteve proximidade e segurança ao responder, "
+            "demonstrando ótima compreensão das expressões figuradas e prosódia."
+        )
+    if taxa_acerto >= 50:
+        return (
+            "Bom desempenho! O jogador compreendeu boa parte das situações sociais. "
+            "Vale revisar juntos as rodadas com erro ou menor confiança espacial."
+        )
+    return (
+        "Partida importante para aprendizado! Recomendamos conversar de forma acolhedora "
+        "sobre as pistas visuais/vocais das rodadas para reforçar a segurança na próxima sessão."
+    )
+
+
 def formatar_relatorio_whatsapp(origem_dados: str | dict | list, compacto: bool = False) -> str:
     """
     Formata os dados estruturados do JSON da partida (acertos, erros, nivel de confianca
@@ -575,21 +613,7 @@ def formatar_relatorio_whatsapp(origem_dados: str | dict | list, compacto: bool 
     if not rodadas:
         linhas.append("• _Nenhuma rodada registrada na partida._")
 
-    if taxa_acerto >= 70 and qtd_alta >= qtd_baixa:
-        analise_tutor = (
-            "Excelente engajamento! O jogador manteve proximidade e segurança ao responder, "
-            "demonstrando ótima compreensão das expressões figuradas e prosódia."
-        )
-    elif taxa_acerto >= 50:
-        analise_tutor = (
-            "Bom desempenho! O jogador compreendeu boa parte das situações sociais. "
-            "Vale revisar juntos as rodadas com erro ou menor confiança espacial."
-        )
-    else:
-        analise_tutor = (
-            "Partida importante para aprendizado! Recomendamos conversar de forma acolhedora "
-            "sobre as pistas visuais/vocais das rodadas para reforçar a segurança na próxima sessão."
-        )
+    analise_tutor = analise_para_tutor(taxa_acerto, qtd_alta, qtd_baixa)
 
     linhas.extend([
         "",
@@ -842,6 +866,130 @@ def disparar_relatorio_whatsapp(origem_dados: str | dict | list | None = None):
 
 
 # =====================================================================
+# Relatorio no celular: QR Code -> pagina web -> MQTT (Mosquitto) sobre WebSocket
+# =====================================================================
+def descobrir_ip_lan() -> str:
+    """IP da maquina na rede local (o celular precisa estar no mesmo Wi-Fi). Nao envia pacotes."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("8.8.8.8", 80))
+        return s.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+    finally:
+        s.close()
+
+
+def topico_relatorio(pid: str) -> str:
+    return f"{MQTT_TOPICO_BASE}/{pid}"
+
+
+def url_relatorio_celular(pid: str) -> str:
+    host = RELATORIO_HOST or descobrir_ip_lan()
+    return f"http://{host}:{PORTA_HTTP}/web/relatorio.html?id={urllib.parse.quote(pid)}&ws={MQTT_PORTA_WS}"
+
+
+def gerar_url_qr(dados: str, tamanho: int = 360) -> str:
+    """URL da imagem SVG do QR Code (alias generico de gerar_url_qr_whatsapp)."""
+    return gerar_url_qr_whatsapp(dados, tamanho)
+
+
+def montar_relatorio_mqtt(origem_dados: str | dict) -> dict:
+    """Monta o payload JSON do relatorio publicado no topico MQTT da partida."""
+    if isinstance(origem_dados, str):
+        with open(origem_dados, encoding="utf-8") as f:
+            dados = json.load(f)
+    else:
+        dados = origem_dados
+    rodadas = list(dados.get("rodadas") or [])
+    resumo = dict(dados.get("resumo") or RegistroPartidas.calcular_resumo(rodadas))
+    if resumo.get("nivel") is None or not resumo.get("titulo"):
+        resumo["nivel"], resumo["titulo"] = obter_nivel(resumo.get("pontos", 0))
+    total = resumo.get("fases", len(rodadas))
+    acertos = resumo.get("acertos", sum(1 for r in rodadas if r.get("acertou")))
+    taxa = int(round(acertos / total * 100)) if total else 0
+    qtd_alta = sum(1 for r in rodadas if (r.get("peso") or 1.0) >= 2.0)
+    qtd_media = sum(1 for r in rodadas if (r.get("peso") or 1.0) == 1.5)
+    qtd_baixa = len(rodadas) - qtd_alta - qtd_media
+    return {
+        "id": dados.get("id"),
+        "modo": dados.get("modo", "FOTO"),
+        "inicio": dados.get("inicio"),
+        "fim": dados.get("fim"),
+        "resumo": resumo,
+        "rodadas": rodadas,
+        "analise": analise_para_tutor(taxa, qtd_alta, qtd_baixa),
+        "texto": formatar_relatorio_whatsapp(dados, compacto=False),
+    }
+
+
+def _publicar_mqtt_sync(topico: str, payload: str, timeout_s: float | None = None) -> None:
+    """Publica (QoS 1, retain) no Mosquitto. Bloqueante: rodar em thread (run_in_executor)."""
+    if mqtt is None:
+        raise RuntimeError("paho-mqtt não instalado (pip install paho-mqtt)")
+    limite = float(timeout_s if timeout_s is not None else MQTT_TIMEOUT_S)
+    cliente = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+    cliente.connect(MQTT_HOST, MQTT_PORTA, keepalive=30)
+    cliente.loop_start()
+    try:
+        info = cliente.publish(topico, payload.encode("utf-8"), qos=1, retain=True)
+        info.wait_for_publish(timeout=limite)
+        if not info.is_published():
+            raise TimeoutError("broker MQTT não confirmou a publicação")
+    finally:
+        cliente.disconnect()
+        cliente.loop_stop()
+
+
+async def publicar_relatorio_mqtt_async(origem_dados: str | dict) -> bool:
+    """Publica o relatorio no MQTT e avisa a interface (WebSocket) com a URL/QR. Nunca derruba o jogo."""
+    limite = MQTT_TIMEOUT_S
+    try:
+        relatorio = montar_relatorio_mqtt(origem_dados)
+        pid = relatorio["id"]
+        if not pid:
+            raise ValueError("partida sem id")
+        url = url_relatorio_celular(pid)
+        print(f"📲 [MQTT] Publicando relatório em '{topico_relatorio(pid)}'...")
+        await broadcast_ws("RELATORIO_QR:" + json.dumps(
+            {"id": pid, "url": url, "qr_url": gerar_url_qr(url)}, ensure_ascii=False))
+        loop = asyncio.get_running_loop()
+        futuro = loop.run_in_executor(
+            None, _publicar_mqtt_sync, topico_relatorio(pid),
+            json.dumps(relatorio, ensure_ascii=False), limite)
+        await asyncio.wait_for(futuro, timeout=limite + 0.5)
+        print(f"✅ [MQTT] Relatório publicado. Celular: {url}")
+        return True
+    except (asyncio.TimeoutError, socket.timeout, TimeoutError):
+        print(f"⚠️ [MQTT] Limite de tempo excedido ({limite:.1f}s). O jogo continuará rodando normalmente.")
+    except (OSError, RuntimeError) as e:
+        print(f"⚠️ [MQTT] Broker indisponível ({e}). O celular usará o fallback HTTP. O jogo continua.")
+    except Exception as e:
+        print(f"⚠️ [MQTT] Erro inesperado ({type(e).__name__}: {e}). O jogo continuará rodando normalmente.")
+    return False
+
+
+def disparar_relatorio_mqtt(origem_dados: str | dict | None = None):
+    """Agenda a publicacao MQTT em background (fire-and-forget seguro)."""
+    global ultima_tarefa_mqtt
+    if not MQTT_HABILITADO:
+        return None
+    if origem_dados is None:
+        origem_dados = obter_json_partida_para_envio()
+    if not origem_dados:
+        return None
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return None
+    tarefa = loop.create_task(publicar_relatorio_mqtt_async(origem_dados))
+    tarefas_mqtt_pendentes.add(tarefa)
+    tarefa.add_done_callback(tarefas_mqtt_pendentes.discard)
+    ultima_tarefa_mqtt = tarefa
+    return tarefa
+
+
+# =====================================================================
 # API JSON do dashboard (funcao pura, testavel sem rede)
 # =====================================================================
 def _carregar_partidas(pasta: str) -> list:
@@ -885,6 +1033,14 @@ def rotear_api(metodo: str, caminho: str, corpo: bytes = b"",
 
     if metodo == "GET" and partes == ["estado"]:
         return 200, (reg.estado() if reg else {"ativa": False})
+
+    if metodo == "GET" and partes == ["relatorio-qr"]:
+        arq_json = obter_json_partida_para_envio(pasta_dados=pasta_dados, pasta_exemplo=pasta_exemplo)
+        if not arq_json:
+            return 404, {"erro": "nenhuma partida disponível para gerar o QR Code"}
+        pid = os.path.splitext(os.path.basename(arq_json))[0]
+        url = url_relatorio_celular(pid)
+        return 200, {"ok": True, "id": pid, "url": url, "qr_url": gerar_url_qr(url)}
 
     if metodo == "GET" and partes == ["whatsapp-qr"]:
         arq_json = obter_json_partida_para_envio(pasta_dados=pasta_dados, pasta_exemplo=pasta_exemplo)
@@ -1041,6 +1197,7 @@ async def processar_fluxo_caracteres(texto: str):
             if ch == "F":
                 caminho_json_envio = obter_json_partida_para_envio(caminho_salvo)
                 if caminho_json_envio is not None:
+                    disparar_relatorio_mqtt(caminho_json_envio)
                     disparar_relatorio_whatsapp(caminho_json_envio)
 
 
@@ -1179,6 +1336,7 @@ async def tratar_cliente_http(reader: asyncio.StreamReader, writer: asyncio.Stre
 
 async def main():
     global PASTA_DADOS, registro, WPP_HABILITADO, WPP_API_URL, WPP_TUTOR_PHONE, WPP_API_KEY, WPP_TIMEOUT_S
+    global MQTT_HABILITADO, MQTT_HOST, RELATORIO_HOST
     argv = sys.argv[1:]
     if "--dados" in argv:
         i = argv.index("--dados")
@@ -1205,6 +1363,22 @@ async def main():
         if i + 1 < len(argv):
             WPP_TIMEOUT_S = float(argv[i + 1])
             del argv[i:i + 2]
+    if "--mqtt-host" in argv:
+        i = argv.index("--mqtt-host")
+        if i + 1 < len(argv):
+            MQTT_HOST = argv[i + 1]
+            del argv[i:i + 2]
+    if "--ip-publico" in argv:
+        i = argv.index("--ip-publico")
+        if i + 1 < len(argv):
+            RELATORIO_HOST = argv[i + 1]
+            del argv[i:i + 2]
+    if "--sem-mqtt" in argv:
+        MQTT_HABILITADO = False
+        argv.remove("--sem-mqtt")
+    if "--wpp" in argv:
+        WPP_HABILITADO = True
+        argv.remove("--wpp")
     if "--sem-wpp" in argv:
         WPP_HABILITADO = False
         argv.remove("--sem-wpp")
@@ -1236,6 +1410,10 @@ async def main():
     print(f" 📊 Dashboard: http://localhost:{PORTA_HTTP}/web/dashboard.html")
     print(f" 💾 Partidas salvas em: {PASTA_DADOS}")
     print(f" 🔌 WebSocket escutando em: ws://localhost:{PORTA_WS}")
+    if MQTT_HABILITADO:
+        print(f" 📲 Relatório MQTT: broker {MQTT_HOST}:{MQTT_PORTA} (WS {MQTT_PORTA_WS}) | celular -> http://{RELATORIO_HOST or descobrir_ip_lan()}:{PORTA_HTTP}")
+        if mqtt is None:
+            print(" ⚠️  paho-mqtt não instalado: rode 'pip install paho-mqtt' (celular usará o fallback HTTP).")
     print("=======================================================================")
 
     await asyncio.gather(
