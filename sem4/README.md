@@ -135,6 +135,9 @@ Com a FPGA conectada, o teclado não controla o jogo; só os botões da placa. O
 - Cada partida vira um arquivo em `dados/partidas/AAAA-MM-DD_HH-MM-SS.json`, salvo ao fim do jogo (`F`) ou quando ela é interrompida (`R`, ou troca de modo no meio). Essa pasta não vai para o git.
 - O dashboard lista as partidas, mostra gráficos da partida escolhida e a evolução por sessão, e exporta CSV (abre direto no Excel em português).
 - Se ainda não houver partidas, ele mostra as 3 de exemplo de `dados/exemplo/`.
+- No fim da partida, a tela mostra um QR Code. No celular (mesma rede Wi-Fi) ele abre o dashboard só com a última partida; o botão **Compartilhar PDF** gera o PDF e abre a lista de apps/contatos (WhatsApp etc.). Não há número de WhatsApp fixo: quem compartilha escolhe o contato.
+  - O compartilhamento de arquivo exige HTTPS. O servidor gera um certificado autoassinado em `certs/` (porta 8443, precisa de `pip install cryptography`); na 1ª vez o celular mostra um aviso de segurança, é só aceitar.
+  - No WSL2 o IP detectado costuma ser interno: passe o IP do Windows com `--host-relatorio 192.168.x.x`.
 - Para gerar partidas falsas e ver o dashboard sem jogar:
   ```bash
   python3 simular_partidas.py --n 5        # WSL

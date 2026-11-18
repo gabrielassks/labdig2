@@ -376,6 +376,40 @@ class TestRelatorioWhatsApp(BaseRegistro):
             self.assertFalse(ok)
             self.assertIn("HTTP 503", saida.getvalue())
 
+    def test_wa_me_sem_numero_fixo(self):
+        self.assertEqual(servidor.WPP_TUTOR_PHONE, "")
+        self.assertTrue(servidor.gerar_link_whatsapp("oi").startswith("https://wa.me/?text="))
+
+    def test_api_relatorio_qr_aponta_para_dashboard_da_partida(self):
+        self._gerar_dados_7_rodadas()
+        servidor.RELATORIO_HOST = "192.168.0.10"
+        try:
+            status, resp = servidor.rotear_api("GET", "/api/relatorio-qr", pasta_dados=self.pasta)
+        finally:
+            servidor.RELATORIO_HOST = ""
+        self.assertEqual(status, 200)
+        pid = os.path.splitext(self.arquivos()[0])[0]
+        self.assertEqual(resp["id"], pid)
+        self.assertIn(f"192.168.0.10", resp["url"])
+        self.assertIn(f"/web/dashboard.html?id={pid}&relatorio=1", resp["url"])
+        self.assertEqual(resp["url_local"], f"/web/dashboard.html?id={pid}&relatorio=1")
+        self.assertNotIn("wa.me", resp["qr_url"].replace("%2F", "/").split("data=")[0])
+
+    def test_certificado_autoassinado_inclui_ip(self):
+        try:
+            import cryptography  # noqa: F401
+        except ImportError:
+            self.skipTest("cryptography não instalado")
+        import tempfile
+        from cryptography import x509
+        with tempfile.TemporaryDirectory() as d:
+            cert_p, key_p = servidor.garantir_certificado(d, "192.168.0.10")
+            self.assertTrue(os.path.isfile(key_p))
+            cert = x509.load_pem_x509_certificate(open(cert_p, "rb").read())
+            sans = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+            self.assertIn("192.168.0.10", [str(i) for i in sans.get_values_for_type(x509.IPAddress)])
+            self.assertEqual(servidor.garantir_certificado(d, "192.168.0.10"), (cert_p, key_p))
+
     def test_ordem_prioridade_json(self):
         # 3a prioridade (fallback): sem partidas em pasta_dados, usa o mais recente de dados/exemplo/
         c3 = servidor.obter_json_partida_para_envio(pasta_dados=self.pasta)

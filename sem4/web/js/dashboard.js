@@ -16,6 +16,9 @@
     let todas = [];          // partidas vindas da API
     let exemplos = false;
     let selecionadaId = null;
+    const paramsUrl = new URLSearchParams(location.search);
+    const idUrl = paramsUrl.get('id');
+    const modoRelatorio = paramsUrl.get('relatorio') === '1';
     let perguntas = { FOTO: [], VIDEO: [] };
     let abaAtual = 'partida';
 
@@ -114,6 +117,7 @@
             mostrarAviso('');
         }
         if (!manterSelecao || !todas.some(p => p.id === selecionadaId)) selecionadaId = null;
+        if (!selecionadaId && idUrl && todas.some(p => p.id === idUrl)) selecionadaId = idUrl;
         renderTudo();
     }
 
@@ -405,6 +409,11 @@
     let wsVivo = null;
     let timerRecarga = null;
     function conectarAoVivo() {
+        // Pagina HTTPS nao pode abrir ws:// (conteudo misto); o "ao vivo" so funciona em HTTP.
+        if (location.protocol === 'https:') {
+            $('ao-vivo').hidden = true;
+            return;
+        }
         let ws;
         try {
             ws = new WebSocket(`ws://${location.hostname || 'localhost'}:8765`);
@@ -483,7 +492,87 @@
         }
     }
 
+    // ------------------------------------------------------------------
+    // Relatorio em PDF (modo celular): captura #aba-partida e fatia em paginas A4
+    // ------------------------------------------------------------------
+    function nomePdf() { return `Relatorio-LiteralMente-${selecionadaId || 'partida'}.pdf`; }
+
+    async function gerarPdf() {
+        if (!window.html2canvas || !window.jspdf) throw new Error('bibliotecas de PDF não carregaram');
+        document.body.classList.add('gerando-pdf');
+        try {
+            const alvo = $('aba-partida');
+            const canvas = await html2canvas(alvo, { scale: 2, backgroundColor: '#ffffff', useCORS: true, windowWidth: 900 });
+            const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+            const larg = pdf.internal.pageSize.getWidth() - 16;
+            const altPag = pdf.internal.pageSize.getHeight() - 16;
+            const pxPorMm = canvas.width / larg;
+            const pxPag = Math.floor(altPag * pxPorMm);
+            for (let y = 0, pag = 0; y < canvas.height; y += pxPag, pag++) {
+                const fatia = document.createElement('canvas');
+                fatia.width = canvas.width;
+                fatia.height = Math.min(pxPag, canvas.height - y);
+                fatia.getContext('2d').drawImage(canvas, 0, y, canvas.width, fatia.height, 0, 0, canvas.width, fatia.height);
+                if (pag) pdf.addPage();
+                pdf.addImage(fatia.toDataURL('image/jpeg', 0.92), 'JPEG', 8, 8, larg, fatia.height / pxPorMm);
+            }
+            return pdf.output('blob');
+        } finally {
+            document.body.classList.remove('gerando-pdf');
+        }
+    }
+
+    function baixarBlob(blob, nome) {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = nome;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+
+    function textoResumo(p) {
+        const r = p?.resumo || {};
+        return `LiteralMente 2.0 - Relatório da partida: ${r.pontos ?? 0}/${MAXIMO} XP, ${r.acertos ?? 0}/${r.fases ?? 0} acertos.`;
+    }
+
+    async function acaoPdf(compartilhar) {
+        const p = todas.find(x => x.id === selecionadaId);
+        const msg = $('pdf-msg');
+        if (!p) { msg.textContent = 'nenhuma partida carregada'; return; }
+        msg.textContent = 'gerando PDF...';
+        try {
+            const blob = await gerarPdf();
+            const arquivo = new File([blob], nomePdf(), { type: 'application/pdf' });
+            if (compartilhar && navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+                await navigator.share({ files: [arquivo], title: 'Relatório LiteralMente', text: textoResumo(p) });
+                msg.textContent = 'pronto!';
+            } else {
+                baixarBlob(blob, nomePdf());
+                msg.textContent = compartilhar
+                    ? 'Este navegador não compartilha arquivos (precisa de HTTPS). PDF baixado: anexe no WhatsApp.'
+                    : 'PDF baixado.';
+            }
+        } catch (e) {
+            msg.textContent = e.name === 'AbortError' ? '' : `erro ao gerar o PDF (${e.message})`;
+        }
+    }
+
+    function iniciarModoRelatorio() {
+        document.body.classList.add('modo-relatorio');
+        $('barra-relatorio').hidden = false;
+        $('btn-compartilhar').addEventListener('click', () => acaoPdf(true));
+        $('btn-baixar-pdf').addEventListener('click', () => acaoPdf(false));
+        $('btn-wpp-texto').addEventListener('click', () => {
+            const p = todas.find(x => x.id === selecionadaId);
+            // wa.me sem numero: o WhatsApp abre a lista de contatos para escolher o destinatario
+            window.open(`https://wa.me/?text=${encodeURIComponent(textoResumo(p) + ' ' + location.href)}`, '_blank');
+        });
+    }
+
     window.addEventListener('load', async () => {
+        if (modoRelatorio) iniciarModoRelatorio();
         PixelUI.aplicarTileFundo();
         Sprites.preencherSprites();
         PixelUI.animarLumi();

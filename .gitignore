@@ -4,3 +4,4 @@
 # Partidas registradas pelo servidor (dados de sessao, nao versionar)
 sem3/dados/partidas/
 __pycache__/
+sem4/certs/

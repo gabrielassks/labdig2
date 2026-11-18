@@ -1,0 +1,175 @@
+{
+  "id": "2026-11-18_10-15-26",
+  "origem": "simulacao",
+  "modo": "FOTO",
+  "status": "completa",
+  "inicio": "2026-11-18T10:15:26-03:00",
+  "fim": "2026-11-18T10:15:32-03:00",
+  "apelido": "",
+  "notas": "",
+  "rodadas": [
+    {
+      "fase": 1,
+      "acertou": false,
+      "distancia_cm": 15,
+      "timeout": false,
+      "peso": 2.0,
+      "pontos": 0,
+      "tempo_resposta_ms": 792
+    },
+    {
+      "fase": 2,
+      "acertou": false,
+      "distancia_cm": 15,
+      "timeout": false,
+      "peso": 2.0,
+      "pontos": 0,
+      "tempo_resposta_ms": 51
+    },
+    {
+      "fase": 3,
+      "acertou": false,
+      "distancia_cm": 15,
+      "timeout": false,
+      "peso": 2.0,
+      "pontos": 0,
+      "tempo_resposta_ms": 124
+    },
+    {
+      "fase": 4,
+      "acertou": false,
+      "distancia_cm": 15,
+      "timeout": false,
+      "peso": 2.0,
+      "pontos": 0,
+      "tempo_resposta_ms": 162
+    },
+    {
+      "fase": 5,
+      "acertou": false,
+      "distancia_cm": 15,
+      "timeout": false,
+      "peso": 2.0,
+      "pontos": 0,
+      "tempo_resposta_ms": 31
+    },
+    {
+      "fase": 6,
+      "acertou": false,
+      "distancia_cm": 15,
+      "timeout": false,
+      "peso": 2.0,
+      "pontos": 0,
+      "tempo_resposta_ms": 31
+    },
+    {
+      "fase": 7,
+      "acertou": true,
+      "distancia_cm": 15,
+      "timeout": false,
+      "peso": 2.0,
+      "pontos": 20,
+      "tempo_resposta_ms": 36
+    }
+  ],
+  "resumo": {
+    "pontos": 20,
+    "maximo": 140,
+    "acertos": 1,
+    "fases": 7,
+    "nivel": 1,
+    "titulo": "Explorador Iniciante",
+    "distancia_media_cm": 15.0,
+    "tempo_medio_ms": 175
+  },
+  "eventos": [
+    {
+      "t_ms": 0,
+      "ev": "S"
+    },
+    {
+      "t_ms": 1092,
+      "ev": "0"
+    },
+    {
+      "t_ms": 1092,
+      "ev": "D015"
+    },
+    {
+      "t_ms": 1490,
+      "ev": "P"
+    },
+    {
+      "t_ms": 1842,
+      "ev": "0"
+    },
+    {
+      "t_ms": 1842,
+      "ev": "D015"
+    },
+    {
+      "t_ms": 2167,
+      "ev": "P"
+    },
+    {
+      "t_ms": 2591,
+      "ev": "0"
+    },
+    {
+      "t_ms": 2592,
+      "ev": "D015"
+    },
+    {
+      "t_ms": 2906,
+      "ev": "P"
+    },
+    {
+      "t_ms": 3368,
+      "ev": "0"
+    },
+    {
+      "t_ms": 3368,
+      "ev": "D015"
+    },
+    {
+      "t_ms": 3822,
+      "ev": "P"
+    },
+    {
+      "t_ms": 4153,
+      "ev": "0"
+    },
+    {
+      "t_ms": 4153,
+      "ev": "D015"
+    },
+    {
+      "t_ms": 4489,
+      "ev": "P"
+    },
+    {
+      "t_ms": 4820,
+      "ev": "0"
+    },
+    {
+      "t_ms": 4820,
+      "ev": "D015"
+    },
+    {
+      "t_ms": 5131,
+      "ev": "P"
+    },
+    {
+      "t_ms": 5467,
+      "ev": "1"
+    },
+    {
+      "t_ms": 5467,
+      "ev": "D015"
+    },
+    {
+      "t_ms": 5813,
+      "ev": "F"
+    }
+  ]
+}

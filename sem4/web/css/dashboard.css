@@ -185,6 +185,15 @@ select, input[type="text"] {
 .tabela td.res-erro { background: var(--rose) !important; }
 .dica { font-size: 14px; color: var(--ink-2); }
 
+/* ---- Modo relatorio (celular, so a partida do QR Code) ---- */
+.barra-relatorio { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 12px; padding: 12px 15px; margin-bottom: 15px; }
+.barra-relatorio[hidden] { display: none; }
+.barra-relatorio p { flex: 1 1 100%; }
+.modo-relatorio .topo, .modo-relatorio .saves, .modo-relatorio .anotacao,
+.modo-relatorio #btn-csv-partida, .modo-relatorio #aviso { display: none; }
+.modo-relatorio .grade { grid-template-columns: minmax(0, 1fr); }
+.modo-relatorio.gerando-pdf .barra-relatorio { display: none; }
+
 @media (max-width: 960px) {
   .grade { grid-template-columns: minmax(0, 1fr); }
   .saves { position: static; max-height: 260px; }

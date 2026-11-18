@@ -58,12 +58,15 @@ except ImportError:
 
 PORTA_HTTP = 8000
 PORTA_WS = 8765
+PORTA_HTTPS = int(os.environ.get("PORTA_HTTPS", "8443"))
+RELATORIO_HOST = os.environ.get("RELATORIO_HOST", "")  # IP/host que vai no QR; vazio = detecta o IP da LAN
+HTTPS_ATIVO = False  # ligado em main() quando o certificado local e carregado
 BAUD_RATE = 115200
 
 # Configuracoes do Relatorio WhatsApp + QR Code (zero Docker / zero chave obrigatoria por padrao)
 WPP_HABILITADO = os.environ.get("WPP_HABILITADO", "1").strip().lower() not in ("0", "false", "no")
 WPP_API_URL = os.environ.get("WPP_API_URL", "https://api.qrserver.com/v1/create-qr-code/")
-WPP_TUTOR_PHONE = os.environ.get("WPP_TUTOR_PHONE", "5511981664304")  # Ex.: 5511981664304 (55=BR, 11=DDD, 981664304=numero)
+WPP_TUTOR_PHONE = os.environ.get("WPP_TUTOR_PHONE", "")  # opcional (ex.: 5511999999999). Vazio = o WhatsApp pede o contato
 WPP_API_KEY = os.environ.get("WPP_API_KEY", "")
 WPP_TIMEOUT_S = float(os.environ.get("WPP_TIMEOUT_S", "5.0"))
 tarefas_wpp_pendentes = set()
@@ -608,7 +611,91 @@ def gerar_link_whatsapp(mensagem: str, telefone: str | None = None) -> str:
     """Gera o link oficial wa.me com o numero do tutor e o relatorio formatado."""
     fone = re.sub(r"\D", "", (telefone if telefone is not None else WPP_TUTOR_PHONE))
     texto_codificado = urllib.parse.quote(mensagem, safe="*:()+-/|,")
-    return f"https://wa.me/{fone}?text={texto_codificado}"
+    return f"https://wa.me/{fone}?text={texto_codificado}"  # sem numero: https://wa.me/?text=... (o app pede o contato)
+
+
+def descobrir_ip_lan() -> str:
+    """IP da maquina na rede local (o celular precisa estar no mesmo Wi-Fi). Nao envia pacotes."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("8.8.8.8", 80))
+        return s.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+    finally:
+        s.close()
+
+
+def caminho_relatorio(pid: str) -> str:
+    """Caminho (relativo ao servidor) do dashboard em modo relatorio da partida."""
+    return f"/web/dashboard.html?id={urllib.parse.quote(pid)}&relatorio=1"
+
+
+def url_relatorio_celular(pid: str) -> str:
+    """URL completa (IP da LAN) que o QR Code abre no celular. HTTPS quando o certificado esta ativo."""
+    host = RELATORIO_HOST or descobrir_ip_lan()
+    if HTTPS_ATIVO:
+        return f"https://{host}:{PORTA_HTTPS}{caminho_relatorio(pid)}"
+    return f"http://{host}:{PORTA_HTTP}{caminho_relatorio(pid)}"
+
+
+def montar_dados_relatorio(origem_dados: str | dict | list) -> dict:
+    """Dados do cartao de fim de jogo: id da partida, URL do celular, QR Code e texto de fallback."""
+    if isinstance(origem_dados, str):
+        pid = os.path.splitext(os.path.basename(origem_dados))[0]
+    else:
+        pid = (origem_dados or {}).get("id") if isinstance(origem_dados, dict) else None
+    if not pid:
+        raise ValueError("partida sem id")
+    url = url_relatorio_celular(pid)
+    return {
+        "id": pid,
+        "url": url,
+        "url_local": caminho_relatorio(pid),
+        "qr_url": gerar_url_qr_whatsapp(url),
+    }
+
+
+def garantir_certificado(pasta_certs: str, host: str) -> tuple[str, str]:
+    """Gera (se faltar ou se o IP mudou) um certificado autoassinado para HTTPS na rede local."""
+    import ipaddress
+    from datetime import timedelta, timezone
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import NameOID
+
+    os.makedirs(pasta_certs, exist_ok=True)
+    cert_p = os.path.join(pasta_certs, "cert.pem")
+    key_p = os.path.join(pasta_certs, "key.pem")
+    host_p = os.path.join(pasta_certs, "host.txt")
+    if all(os.path.isfile(x) for x in (cert_p, key_p, host_p)):
+        with open(host_p, encoding="utf-8") as f:
+            if f.read().strip() == host:
+                return cert_p, key_p
+
+    chave = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    nome = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "LiteralMente local")])
+    sans = [x509.DNSName("localhost"), x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]
+    try:
+        sans.append(x509.IPAddress(ipaddress.ip_address(host)))
+    except ValueError:
+        sans.append(x509.DNSName(host))
+    agora = datetime.now(timezone.utc)
+    cert = (x509.CertificateBuilder().subject_name(nome).issuer_name(nome)
+            .public_key(chave.public_key()).serial_number(x509.random_serial_number())
+            .not_valid_before(agora - timedelta(days=1)).not_valid_after(agora + timedelta(days=3650))
+            .add_extension(x509.SubjectAlternativeName(sans), critical=False)
+            .sign(chave, hashes.SHA256()))
+    with open(key_p, "wb") as f:
+        f.write(chave.private_bytes(serialization.Encoding.PEM,
+                                    serialization.PrivateFormat.TraditionalOpenSSL,
+                                    serialization.NoEncryption()))
+    with open(cert_p, "wb") as f:
+        f.write(cert.public_bytes(serialization.Encoding.PEM))
+    with open(host_p, "w", encoding="utf-8") as f:
+        f.write(host)
+    return cert_p, key_p
 
 
 def gerar_url_qr_whatsapp(wa_url: str, tamanho: int = 360) -> str:
@@ -655,9 +742,8 @@ def _enviar_http_whatsapp_sync(
 
     url_lower = url.lower()
     if "qrserver.com" in url_lower or "create-qr-code" in url_lower:
-        wa_url = gerar_link_whatsapp(mensagem, telefone=fone)
         req = urllib.request.Request(
-            gerar_url_qr_whatsapp(wa_url),
+            gerar_url_qr_whatsapp(mensagem),  # no modo QR, "mensagem" e a URL do relatorio
             headers={"User-Agent": "LiteralMente-2.0-Backend/1.0"},
             method="GET",
         )
@@ -726,20 +812,17 @@ async def enviar_relatorio_whatsapp_async(
     url_alvo = (api_url if api_url is not None else WPP_API_URL).strip().lower()
     eh_modo_qr = "qrserver.com" in url_alvo or "create-qr-code" in url_alvo
     try:
-        dados_qr = montar_dados_qr_whatsapp(origem_dados, telefone=telefone)
-        fone = dados_qr["telefone"]
-        wa_url = dados_qr["wa_url"]
-        print("📱 [WhatsApp] Preparando relatório e QR Code assíncrono para o tutor...")
+        dados_rel = montar_dados_relatorio(origem_dados)
+        fone = (telefone if telefone is not None else WPP_TUTOR_PHONE).strip()
+        print("📱 [Relatório] Preparando QR Code do relatório da partida...")
 
-        await broadcast_ws(
-            "WPP_QR:" + json.dumps({"telefone": fone, "wa_url": wa_url, "qr_url": dados_qr["qr_url"]}, ensure_ascii=False)
-        )
+        await broadcast_ws("RELATORIO_QR:" + json.dumps(dados_rel, ensure_ascii=False))
 
         loop = asyncio.get_running_loop()
         futuro = loop.run_in_executor(
             None,
             _enviar_http_whatsapp_sync,
-            dados_qr["texto_qr"] if eh_modo_qr else dados_qr["texto"],
+            dados_rel["url"] if eh_modo_qr else formatar_relatorio_whatsapp(origem_dados),
             api_url,
             fone,
             api_key,
@@ -750,11 +833,8 @@ async def enviar_relatorio_whatsapp_async(
         if 200 <= status < 300:
             if isinstance(corpo_ou_img, str) and corpo_ou_img.startswith("data:image/"):
                 await broadcast_ws(
-                    "WPP_QR:"
-                    + json.dumps(
-                        {"telefone": fone, "wa_url": wa_url, "qr_url": corpo_ou_img},
-                        ensure_ascii=False,
-                    )
+                    "RELATORIO_QR:"
+                    + json.dumps({**dados_rel, "qr_url": corpo_ou_img}, ensure_ascii=False)
                 )
             print(f"✅ [WhatsApp] Relatório/QR Code processado com sucesso (HTTP {status})!")
             return True
@@ -886,18 +966,11 @@ def rotear_api(metodo: str, caminho: str, corpo: bytes = b"",
     if metodo == "GET" and partes == ["estado"]:
         return 200, (reg.estado() if reg else {"ativa": False})
 
-    if metodo == "GET" and partes == ["whatsapp-qr"]:
+    if metodo == "GET" and partes == ["relatorio-qr"]:
         arq_json = obter_json_partida_para_envio(pasta_dados=pasta_dados, pasta_exemplo=pasta_exemplo)
         if not arq_json:
             return 404, {"erro": "nenhuma partida disponível para gerar o QR Code"}
-        dados_qr = montar_dados_qr_whatsapp(arq_json)
-        return 200, {
-            "ok": True,
-            "telefone": dados_qr["telefone"],
-            "texto": dados_qr["texto"],
-            "wa_url": dados_qr["wa_url"],
-            "qr_url": dados_qr["qr_url"],
-        }
+        return 200, {"ok": True, **montar_dados_relatorio(arq_json)}
 
     if metodo == "GET" and partes == ["partidas"]:
         partidas = _carregar_partidas(pasta_dados)
@@ -1178,7 +1251,7 @@ async def tratar_cliente_http(reader: asyncio.StreamReader, writer: asyncio.Stre
 
 
 async def main():
-    global PASTA_DADOS, registro, WPP_HABILITADO, WPP_API_URL, WPP_TUTOR_PHONE, WPP_API_KEY, WPP_TIMEOUT_S
+    global PASTA_DADOS, registro, RELATORIO_HOST, HTTPS_ATIVO, WPP_HABILITADO, WPP_API_URL, WPP_TUTOR_PHONE, WPP_API_KEY, WPP_TIMEOUT_S
     argv = sys.argv[1:]
     if "--dados" in argv:
         i = argv.index("--dados")
@@ -1205,6 +1278,11 @@ async def main():
         if i + 1 < len(argv):
             WPP_TIMEOUT_S = float(argv[i + 1])
             del argv[i:i + 2]
+    if "--host-relatorio" in argv:
+        i = argv.index("--host-relatorio")
+        if i + 1 < len(argv):
+            RELATORIO_HOST = argv[i + 1]
+            del argv[i:i + 2]
     if "--sem-wpp" in argv:
         WPP_HABILITADO = False
         argv.remove("--sem-wpp")
@@ -1228,19 +1306,31 @@ async def main():
     registro = RegistroPartidas(PASTA_DADOS, origem="fpga" if fpga is not None else "simulacao")
     server_http = await asyncio.start_server(tratar_cliente_http, "0.0.0.0", PORTA_HTTP)
     server_ws = await asyncio.start_server(tratar_cliente_ws, "0.0.0.0", PORTA_WS)
+    servidores = [server_http, server_ws]
+    try:
+        import ssl
+        ip_lan = RELATORIO_HOST or descobrir_ip_lan()
+        cert_p, key_p = garantir_certificado(os.path.join(os.path.dirname(os.path.abspath(__file__)), "certs"), ip_lan)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(cert_p, key_p)
+        servidores.append(await asyncio.start_server(tratar_cliente_http, "0.0.0.0", PORTA_HTTPS, ssl=ctx))
+        HTTPS_ATIVO = True
+    except Exception as e:
+        print(f"⚠️  HTTPS indisponível ({type(e).__name__}: {e}). O QR usará HTTP (sem compartilhar PDF direto).")
 
     print("=======================================================================")
     print(" 🚀 SERVIDOR LITERALMENTE 2.0 ONLINE (SEMANA 3 - MODOS + DASHBOARD)   ")
     print("=======================================================================")
     print(f" 🌐 Jogo:      http://localhost:{PORTA_HTTP}/web/index.html")
     print(f" 📊 Dashboard: http://localhost:{PORTA_HTTP}/web/dashboard.html")
+    if HTTPS_ATIVO:
+        print(f" 📱 Celular:   https://{RELATORIO_HOST or descobrir_ip_lan()}:{PORTA_HTTPS}  (aceite o aviso do certificado na 1ª vez)")
     print(f" 💾 Partidas salvas em: {PASTA_DADOS}")
     print(f" 🔌 WebSocket escutando em: ws://localhost:{PORTA_WS}")
     print("=======================================================================")
 
     await asyncio.gather(
-        server_http.serve_forever(),
-        server_ws.serve_forever(),
+        *(sv.serve_forever() for sv in servidores),
         loop_leitura_serial(fpga),
     )
 

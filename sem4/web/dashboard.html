@@ -11,6 +11,13 @@
 </head>
 
 <body class="dash">
+    <div class="barra-relatorio px-win" id="barra-relatorio" hidden>
+        <p class="rotulo">Relatório da última partida</p>
+        <button class="btn" id="btn-compartilhar" type="button">Compartilhar PDF</button>
+        <button class="btn" id="btn-baixar-pdf" type="button">Baixar PDF</button>
+        <button class="btn" id="btn-wpp-texto" type="button">Abrir WhatsApp (texto)</button>
+        <span class="rotulo" id="pdf-msg"></span>
+    </div>
     <header class="topo px-win">
         <div class="marca">
             <i data-sprite="lumi" data-escala="3"></i>
@@ -149,10 +156,12 @@
         </section>
     </main>
 
+    <script src="js/vendor/html2canvas.min.js"></script>
+    <script src="js/vendor/jspdf.umd.min.js"></script>
     <script src="js/sprites.js?v=3"></script>
     <script src="js/pixel-ui.js?v=3"></script>
     <script src="js/pixel-charts.js?v=3"></script>
-    <script src="js/dashboard.js?v=3"></script>
+    <script src="js/dashboard.js?v=4"></script>
 </body>
 
 </html>
