@@ -495,14 +495,23 @@
     // ------------------------------------------------------------------
     // Relatorio em PDF (modo celular): captura #aba-partida e fatia em paginas A4
     // ------------------------------------------------------------------
+    const LARGURA_PDF = 760; // px: largura fixa do layout capturado (A4 retrato)
+    let pdfPronto = null;    // File gerado (reaproveitado: o share precisa do toque "fresco")
+
     function nomePdf() { return `Relatorio-LiteralMente-${selecionadaId || 'partida'}.pdf`; }
+    const proximoQuadro = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 
     async function gerarPdf() {
         if (!window.html2canvas || !window.jspdf) throw new Error('bibliotecas de PDF não carregaram');
+        const alvo = $('aba-partida');
         document.body.classList.add('gerando-pdf');
+        alvo.style.width = LARGURA_PDF + 'px';
         try {
-            const alvo = $('aba-partida');
-            const canvas = await html2canvas(alvo, { scale: 2, backgroundColor: '#ffffff', useCORS: true, windowWidth: 900 });
+            // Redesenha os graficos na largura do PDF: o canvas e capturado do jeito que esta,
+            // entao bitmap e caixa precisam ter a mesma proporcao (senao o grafico estica).
+            renderTudo();
+            await proximoQuadro();
+            const canvas = await html2canvas(alvo, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
             const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
             const larg = pdf.internal.pageSize.getWidth() - 16;
             const altPag = pdf.internal.pageSize.getHeight() - 16;
@@ -516,59 +525,78 @@
                 if (pag) pdf.addPage();
                 pdf.addImage(fatia.toDataURL('image/jpeg', 0.92), 'JPEG', 8, 8, larg, fatia.height / pxPorMm);
             }
-            return pdf.output('blob');
+            return new File([pdf.output('blob')], nomePdf(), { type: 'application/pdf' });
         } finally {
+            alvo.style.width = '';
             document.body.classList.remove('gerando-pdf');
+            renderTudo();
         }
     }
 
-    function baixarBlob(blob, nome) {
+    function baixarArquivo(arquivo) {
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = nome;
+        a.href = URL.createObjectURL(arquivo);
+        a.download = arquivo.name;
         document.body.appendChild(a);
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     }
 
-    function textoResumo(p) {
-        const r = p?.resumo || {};
-        return `LiteralMente 2.0 - Relatório da partida: ${r.pontos ?? 0}/${MAXIMO} XP, ${r.acertos ?? 0}/${r.fases ?? 0} acertos.`;
+    function podeCompartilharArquivo() {
+        if (!window.isSecureContext || !navigator.canShare) return false;
+        try {
+            return navigator.canShare({ files: [new File(['x'], 't.pdf', { type: 'application/pdf' })] });
+        } catch (e) { return false; }
     }
 
-    async function acaoPdf(compartilhar) {
-        const p = todas.find(x => x.id === selecionadaId);
+    async function obterPdf() {
+        if (!pdfPronto || pdfPronto.name !== nomePdf()) pdfPronto = await gerarPdf();
+        return pdfPronto;
+    }
+
+    async function compartilharPdf() {
         const msg = $('pdf-msg');
-        if (!p) { msg.textContent = 'nenhuma partida carregada'; return; }
+        if (!podeCompartilharArquivo()) {
+            msg.textContent = location.protocol !== 'https:'
+                ? 'Para enviar direto, abra pelo QR Code em HTTPS (o servidor precisa do pacote "cryptography"). Use "Baixar PDF" por enquanto.'
+                : 'Este navegador não compartilha arquivos. Use o Chrome (Android) ou o Safari (iPhone), ou "Baixar PDF".';
+            return;
+        }
+        try {
+            const novo = !pdfPronto || pdfPronto.name !== nomePdf();
+            if (novo) msg.textContent = 'gerando PDF...';
+            const arquivo = await obterPdf();
+            // So o arquivo, sem texto: com texto junto, o WhatsApp as vezes envia apenas o texto.
+            await navigator.share({ files: [arquivo], title: arquivo.name });
+            msg.textContent = '';
+        } catch (e) {
+            if (e.name === 'AbortError') { msg.textContent = ''; return; }
+            if (e.name === 'NotAllowedError') {
+                // Gerar o PDF demorou e o navegador "esqueceu" o toque: o arquivo ja esta pronto agora.
+                msg.textContent = 'PDF pronto! Toque em "Enviar PDF" de novo.';
+                return;
+            }
+            msg.textContent = `erro ao compartilhar (${e.message})`;
+        }
+    }
+
+    async function baixarPdf() {
+        const msg = $('pdf-msg');
         msg.textContent = 'gerando PDF...';
         try {
-            const blob = await gerarPdf();
-            const arquivo = new File([blob], nomePdf(), { type: 'application/pdf' });
-            if (compartilhar && navigator.canShare && navigator.canShare({ files: [arquivo] })) {
-                await navigator.share({ files: [arquivo], title: 'Relatório LiteralMente', text: textoResumo(p) });
-                msg.textContent = 'pronto!';
-            } else {
-                baixarBlob(blob, nomePdf());
-                msg.textContent = compartilhar
-                    ? 'Este navegador não compartilha arquivos (precisa de HTTPS). PDF baixado: anexe no WhatsApp.'
-                    : 'PDF baixado.';
-            }
+            baixarArquivo(await obterPdf());
+            msg.textContent = 'PDF baixado.';
         } catch (e) {
-            msg.textContent = e.name === 'AbortError' ? '' : `erro ao gerar o PDF (${e.message})`;
+            msg.textContent = `erro ao gerar o PDF (${e.message})`;
         }
     }
 
     function iniciarModoRelatorio() {
         document.body.classList.add('modo-relatorio');
         $('barra-relatorio').hidden = false;
-        $('btn-compartilhar').addEventListener('click', () => acaoPdf(true));
-        $('btn-baixar-pdf').addEventListener('click', () => acaoPdf(false));
-        $('btn-wpp-texto').addEventListener('click', () => {
-            const p = todas.find(x => x.id === selecionadaId);
-            // wa.me sem numero: o WhatsApp abre a lista de contatos para escolher o destinatario
-            window.open(`https://wa.me/?text=${encodeURIComponent(textoResumo(p) + ' ' + location.href)}`, '_blank');
-        });
+        $('btn-compartilhar').addEventListener('click', compartilharPdf);
+        $('btn-baixar-pdf').addEventListener('click', baixarPdf);
     }
 
     window.addEventListener('load', async () => {
