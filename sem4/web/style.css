@@ -353,6 +353,8 @@ body { user-select: none; }
   background: var(--paper-2);
 }
 .lembrete-conf strong { color: var(--ink); }
+.lembrete-conf .leg { margin: 0 6px 0 15px; vertical-align: -1px; }
+.lembrete-conf .leg:first-of-type { margin-left: 0; }
 .option-card {
   display: flex;
   align-items: center;
