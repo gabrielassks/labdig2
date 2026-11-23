@@ -1,0 +1,261 @@
+/* =====================================================================
+   LiteralMente 2.0 - Base visual pixel (compartilhada: jogo + dashboard)
+   Estetica 16-bit aconchegante. Guia completo em web/DESIGN.md
+   ===================================================================== */
+
+@font-face {
+  font-family: 'Pixelify Sans';
+  src: url('../fonts/PixelifySans.ttf') format('truetype');
+  font-weight: 400 700;
+  font-display: block;
+}
+@font-face {
+  font-family: 'Silkscreen';
+  src: url('../fonts/Silkscreen-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: 'Silkscreen';
+  src: url('../fonts/Silkscreen-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: block;
+}
+
+:root {
+  /* Paleta fixa de 16 cores */
+  --ink: #2B2140;
+  --ink-2: #4A3F6B;
+  --paper: #FFF6E5;
+  --paper-2: #F3E0C2;
+  --lilac: #C9B8E8;
+  --lilac-2: #A595D1;
+  --sky: #A8D8EA;
+  --mint: #B5E2C4;
+  --mint-2: #6FB98F;
+  --butter: #FFE08A;
+  --peach: #FFC9A3;
+  --rose: #F6B5C6;
+  --btn-red: #F08A8A;
+  --btn-green: #8FD19E;
+  --btn-yellow: #F7D774;
+  --btn-blue: #8FB8F0;
+
+  /* Derivados (sempre a partir da paleta) */
+  --veu: rgba(43, 33, 64, 0.55);
+  --sombra: rgba(43, 33, 64, 0.22);
+
+  /* Unidade de pixel: bordas, sombras e espacamentos sao multiplos dela */
+  --px: 3px;
+  --px2: calc(var(--px) * 2);
+  --px3: calc(var(--px) * 3);
+  --px4: calc(var(--px) * 4);
+
+  --fonte-texto: 'Pixelify Sans', 'Courier New', monospace;
+  --fonte-rotulo: 'Silkscreen', 'Courier New', monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+
+body {
+  font-family: var(--fonte-texto);
+  color: var(--ink);
+  background: var(--ink);
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+}
+
+img, canvas, .sprite { image-rendering: pixelated; image-rendering: crisp-edges; }
+
+.rotulo {
+  font-family: var(--fonte-rotulo);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* ---------------------------------------------------------------------
+   Molduras pixel: contorno com cantos chanfrados (sem border-radius)
+   --------------------------------------------------------------------- */
+.px-box {
+  --borda: var(--ink);
+  background: var(--paper);
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--borda),
+    0 var(--px) 0 0 var(--borda),
+    calc(var(--px) * -1) 0 0 0 var(--borda),
+    var(--px) 0 0 0 var(--borda);
+}
+
+/* Janela de RPG: contorno ink, filete paper e contorno interno ink-2 */
+.px-win {
+  --borda: var(--ink);
+  --filete: var(--paper);
+  --borda-int: var(--ink-2);
+  background: var(--paper);
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--borda),
+    0 var(--px) 0 0 var(--borda),
+    calc(var(--px) * -1) 0 0 0 var(--borda),
+    var(--px) 0 0 0 var(--borda),
+    inset 0 0 0 var(--px) var(--filete),
+    inset 0 0 0 var(--px2) var(--borda-int),
+    inset 0 calc(var(--px) * -3) 0 0 var(--paper-2);
+  padding: var(--px4);
+}
+
+/* Caixa de dialogo com o mascote */
+.dialogo {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--px4);
+  position: relative;
+}
+.dialogo__retrato {
+  flex: none;
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  background: var(--lilac);
+  box-shadow: inset 0 0 0 var(--px) var(--ink-2);
+}
+.dialogo__texto {
+  flex: 1;
+  font-size: 18px;
+  line-height: 1.3;
+  min-height: 2.6em;
+}
+.dialogo__seta {
+  position: absolute;
+  right: var(--px4);
+  bottom: var(--px2);
+  font-family: var(--fonte-rotulo);
+  font-size: 12px;
+  color: var(--ink-2);
+  animation: seta-blip 1.2s steps(2) infinite;
+}
+@keyframes seta-blip { 50% { transform: translateY(var(--px)); } }
+
+/* Texto revelado aos poucos (efeito de digitacao) */
+.digitar__resto { visibility: hidden; }
+
+/* ---------------------------------------------------------------------
+   Teclas coloridas (mesma ordem dos botoes fisicos: 1 vermelho ... 4 azul)
+   --------------------------------------------------------------------- */
+.tecla {
+  --cor: var(--paper-2);
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 var(--px2);
+  font-family: var(--fonte-rotulo);
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--ink);
+  background: var(--cor);
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--ink),
+    0 var(--px) 0 0 var(--ink),
+    calc(var(--px) * -1) 0 0 0 var(--ink),
+    var(--px) 0 0 0 var(--ink),
+    inset 0 calc(var(--px) * -1) 0 0 rgba(43, 33, 64, 0.25),
+    inset 0 var(--px) 0 0 rgba(255, 246, 229, 0.6);
+}
+.tecla--1 { --cor: var(--btn-red); }
+.tecla--2 { --cor: var(--btn-green); }
+.tecla--3 { --cor: var(--btn-yellow); }
+.tecla--4 { --cor: var(--btn-blue); }
+.tecla--modo { --cor: var(--paper); font-size: 11px; }
+.tecla--mini { min-width: 22px; height: 22px; font-size: 11px; }
+
+/* ---------------------------------------------------------------------
+   Medidor de energia (barra de XP segmentada, estilo RPG)
+   --------------------------------------------------------------------- */
+.energia {
+  --bloco-w: 14px;
+  --bloco-h: 18px;
+  display: inline-flex;
+  gap: var(--px);
+  padding: var(--px);
+  background: var(--ink);
+}
+.energia__bloco {
+  position: relative;
+  width: var(--bloco-w);
+  height: var(--bloco-h);
+  background: var(--ink-2);
+}
+.energia__bloco.cheio {
+  background: var(--mint-2);
+  box-shadow: inset 0 var(--px) 0 0 var(--mint), inset 0 calc(var(--px) * -1) 0 0 #4f9a72;
+}
+.energia__bloco.novo { animation: bloco-novo 0.45s steps(3) 1; }
+@keyframes bloco-novo {
+  0% { background: var(--butter); }
+  100% { background: var(--mint-2); }
+}
+/* Marca de nivel: filete claro antes do bloco que inicia um novo nivel */
+.energia__bloco.marca::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--px) * -1);
+  top: calc(var(--px) * -2);
+  width: var(--px);
+  height: calc(100% + var(--px) * 4);
+  background: var(--butter);
+}
+.energia--grande { --bloco-w: 22px; --bloco-h: 28px; }
+
+/* Indicador de proximidade do sensor (3 blocos) */
+.prox {
+  display: inline-flex;
+  gap: var(--px);
+  padding: var(--px);
+  background: var(--ink);
+}
+.prox__bloco { width: 10px; height: 18px; background: var(--ink-2); }
+.prox[data-nivel="1"] .prox__bloco:nth-child(-n+1) { background: var(--rose); }
+.prox[data-nivel="2"] .prox__bloco:nth-child(-n+2) { background: var(--butter); }
+.prox[data-nivel="3"] .prox__bloco:nth-child(-n+3) { background: var(--mint-2); }
+
+/* Bolinha de conexao */
+.led {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  background: var(--rose);
+  box-shadow: 0 0 0 var(--px) var(--ink);
+}
+.led.online { background: var(--mint-2); }
+.led.sim { background: var(--butter); }
+
+/* Fundo de tiles (padrao xadrez/diagonal lilas que rola devagar) */
+.fundo-tiles {
+  background-color: var(--lilac);
+  background-image: var(--tile-fundo, none);
+  background-size: 48px 48px;
+  animation: rolar-tiles 24s steps(48) infinite;
+}
+@keyframes rolar-tiles {
+  from { background-position: 0 0; }
+  to { background-position: 48px 48px; }
+}
+
+/* Sprite gerado por sprites.js */
+.sprite { display: inline-block; vertical-align: middle; }
+
+/* Acessibilidade sensorial: sem movimento continuo */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001s !important;
+  }
+}
+.sem-movimento *, .sem-movimento *::before, .sem-movimento *::after {
+  animation-duration: 0.001s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001s !important;
+}

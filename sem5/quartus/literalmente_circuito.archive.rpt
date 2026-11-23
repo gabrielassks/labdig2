@@ -1,0 +1,139 @@
+Archive Project report for literalmente_circuito
+Mon Nov 09 15:25:21 2026
+Quartus Prime Version 20.1.1 Build 720 11/11/2020 SJ Lite Edition
+
+
+---------------------
+; Table of Contents ;
+---------------------
+  1. Legal Notice
+  2. Archive Project Summary
+  3. Archive Project Messages
+  4. Files Archived
+
+
+
+----------------
+; Legal Notice ;
+----------------
+Copyright (C) 2020  Intel Corporation. All rights reserved.
+Your use of Intel Corporation's design tools, logic functions 
+and other software and tools, and any partner logic 
+functions, and any output files from any of the foregoing 
+(including device programming or simulation files), and any 
+associated documentation or information are expressly subject 
+to the terms and conditions of the Intel Program License 
+Subscription Agreement, the Intel Quartus Prime License Agreement,
+the Intel FPGA IP License Agreement, or other applicable license
+agreement, including, without limitation, that your use is for
+the sole purpose of programming logic devices manufactured by
+Intel and sold by Intel or its authorized distributors.  Please
+refer to the applicable agreement for further details, at
+https://fpgasoftware.intel.com/eula.
+
+
+
++----------------------------------------------------------------+
+; Archive Project Summary                                        ;
++------------------------+---------------------------------------+
+; Archive Project Status ; Successful - Mon Nov 09 15:25:21 2026 ;
+; Revision Name          ; literalmente_circuito                 ;
+; Top-level Entity Name  ; literalmente_circuito                 ;
+; Family                 ; Cyclone V                             ;
++------------------------+---------------------------------------+
+
+
++--------------------------+
+; Archive Project Messages ;
++--------------------------+
+Info: File Set 'Source control' contains:
+    Info: Project source and settings files
+    Info: Automatically detected source files
+Warning: Hierarchical Platform Designer systems and custom IP components(_hw.tcl and associated files) are not archived by the Quartus Archiver
+Info: Archive will store files relative to the closest common parent directory
+Info (13213): Using common directory C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/
+Info: ----------------------------------------------------------
+Info: ----------------------------------------------------------
+Info: Generated archive 'C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/quartus/literalmente_circuito_restored/literalmente_circuito.qar'
+Info: ----------------------------------------------------------
+Info: ----------------------------------------------------------
+Info: Generated report 'literalmente_circuito.archive.rpt'
+Info (23030): Evaluation of Tcl script c:/intelfpga_lite/20.1/quartus/common/tcl/apps/qpm/qar.tcl was successful
+Info: Quartus Prime Shell was successful. 0 errors, 1 warning
+    Info: Peak virtual memory: 4797 megabytes
+    Info: Processing ended: Mon Nov 09 15:25:21 2026
+    Info: Elapsed time: 00:00:02
+    Info: Total CPU time (on all processors): 00:00:02
+
+
++--------------------------------------------------------------------------------------------------------------------------------------------------------------+
+; Files Archived                                                                                                                                               ;
++--------------------------------------------------------------------------------------------------------------------------------------------------------------+
+; File Name                                                                                                                                                    ;
++--------------------------------------------------------------------------------------------------------------------------------------------------------------+
+; ../../verilogs/comparador_85.v                                                                                                                               ;
+; ../../verilogs/contador_163.v                                                                                                                                ;
+; ../../verilogs/contador_bcd_3digitos.v                                                                                                                       ;
+; ../../verilogs/contador_cm.v                                                                                                                                 ;
+; ../../verilogs/contador_cm_fd.v                                                                                                                              ;
+; ../../verilogs/contador_cm_uc.v                                                                                                                              ;
+; ../../verilogs/contador_m.v                                                                                                                                  ;
+; ../../verilogs/control_unit.v                                                                                                                                ;
+; ../../verilogs/datapath.v                                                                                                                                    ;
+; ../../verilogs/debounce.v                                                                                                                                    ;
+; ../../verilogs/deslocador_n.v                                                                                                                                ;
+; ../../verilogs/diagnostico_uart.v                                                                                                                            ;
+; ../../verilogs/edge_detector.v                                                                                                                               ;
+; ../../verilogs/estado7seg.v                                                                                                                                  ;
+; ../../verilogs/gerador_pulso.v                                                                                                                               ;
+; ../../verilogs/hexa7seg.v                                                                                                                                    ;
+; ../../verilogs/interface_hcsr04.v                                                                                                                            ;
+; ../../verilogs/interface_hcsr04_fd.v                                                                                                                         ;
+; ../../verilogs/interface_hcsr04_uc.v                                                                                                                         ;
+; ../../verilogs/literalmente_circuito.v                                                                                                                       ;
+; ../../verilogs/literalmente_circuito_tb.v                                                                                                                    ;
+; ../../verilogs/registrador_4.v                                                                                                                               ;
+; ../../verilogs/registrador_n.v                                                                                                                               ;
+; ../../verilogs/sensor_periodico.v                                                                                                                            ;
+; ../../verilogs/sync_rom_16x4.v                                                                                                                               ;
+; ../../verilogs/teste_serial_uart_tb.v                                                                                                                        ;
+; ../../verilogs/tx_serial_8N1.v                                                                                                                               ;
+; ../../verilogs/tx_serial_8N1_fd.v                                                                                                                            ;
+; ../../verilogs/tx_serial_uc.v                                                                                                                                ;
+; ../../verilogs/uart_jogo_distancia.v                                                                                                                         ;
+; assignment_defaults.qdf                                                                                                                                      ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/comparador_85.v            ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/contador_163.v             ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/contador_bcd_3digitos.v    ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/contador_cm.v              ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/contador_cm_fd.v           ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/contador_cm_uc.v           ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/contador_m.v               ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/control_unit.v             ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/datapath.v                 ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/debounce.v                 ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/deslocador_n.v             ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/diagnostico_uart.v         ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/edge_detector.v            ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/estado7seg.v               ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/gerador_pulso.v            ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/hexa7seg.v                 ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/interface_hcsr04.v         ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/interface_hcsr04_fd.v      ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/interface_hcsr04_uc.v      ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/literalmente_circuito.v    ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/literalmente_circuito_tb.v ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/registrador_4.v            ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/registrador_n.v            ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/sensor_periodico.v         ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/sync_rom_16x4.v            ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/teste_serial_uart_tb.v     ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/tx_serial_8N1.v            ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/tx_serial_8N1_fd.v         ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/tx_serial_uc.v             ;
+; C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/uart_jogo_distancia.v      ;
+; literalmente_circuito.qpf                                                                                                                                    ;
+; literalmente_circuito.qsf                                                                                                                                    ;
++--------------------------------------------------------------------------------------------------------------------------------------------------------------+
+
+

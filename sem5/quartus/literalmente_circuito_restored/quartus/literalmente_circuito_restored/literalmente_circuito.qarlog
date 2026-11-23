@@ -1,0 +1,44 @@
+Quartus Prime Archive log --	C:/Projetos/T6BA3/github/labdig2/sem4/quartus/literalmente_circuito_restored/quartus/literalmente_circuito_restored/literalmente_circuito.qarlog
+
+Archive:	C:/Projetos/T6BA3/github/labdig2/sem4/quartus/literalmente_circuito_restored/quartus/literalmente_circuito_restored/literalmente_circuito.qar
+Date:		Wed Nov 18 11:30:53 2026
+Quartus Prime		20.1.1 Build 720 11/11/2020 SJ Lite Edition
+
+	=========== Files Selected: ===========
+C:/Projetos/T6BA3/github/labdig2/sem4/quartus/literalmente_circuito_restored/quartus/literalmente_circuito_restored/assignment_defaults.qdf
+C:/Projetos/T6BA3/github/labdig2/sem4/quartus/literalmente_circuito_restored/quartus/literalmente_circuito_restored/literalmente_circuito.qpf
+C:/Projetos/T6BA3/github/labdig2/sem4/quartus/literalmente_circuito_restored/quartus/literalmente_circuito_restored/literalmente_circuito.qsf
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/comparador_85.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/contador_163.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/contador_bcd_3digitos.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/contador_cm.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/contador_cm_fd.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/contador_cm_uc.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/contador_m.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/control_unit.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/datapath.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/debounce.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/deslocador_n.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/diagnostico_uart.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/edge_detector.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/estado7seg.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/gerador_pulso.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/hexa7seg.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/interface_hcsr04.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/interface_hcsr04_fd.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/interface_hcsr04_uc.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/literalmente_circuito.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/literalmente_circuito_tb.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/registrador_4.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/registrador_n.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/sensor_periodico.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/sync_rom_16x4.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/teste_serial_uart_tb.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/tx_serial_8N1.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/tx_serial_8N1_fd.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/tx_serial_uc.v
+C:/Projetos/T6BA3/github/labdig2/sem4/verilogs/uart_jogo_distancia.v
+	======= Total: 33 files to archive =======
+
+	================ Status: ===============
+All files archived successfully.

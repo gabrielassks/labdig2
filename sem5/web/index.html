@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LiteralMente 2.0</title>
+    <link rel="icon" href="../assets/logo.png">
+    <link rel="stylesheet" href="css/pixel-base.css?v=4">
+    <link rel="stylesheet" href="style.css?v=6">
+</head>
+
+<body>
+    <div id="viewport">
+        <div id="stage" data-tela="insert">
+
+            <!-- ============ TELA ESCURA: INSIRA O CARTUCHO ('R' -> aqui; 'I' sai) ============ -->
+            <section id="screen-insert" class="screen active">
+                <div class="insira">
+                    <i class="insira__cartucho" data-sprite="cartucho_foto" data-escala="5"></i>
+                    <p class="insira__texto rotulo">INSIRA O CARTUCHO<br>PARA INICIAR</p>
+                    <p class="insira__dica rotulo">aperte o botão <span class="tecla tecla--iniciar tecla--mini">INICIAR</span></p>
+                </div>
+            </section>
+
+            <!-- ============ TELA DE TITULO ============ -->
+            <section id="screen-start" class="screen">
+                <div class="ceu" id="ceu"></div>
+                <i class="nuvem nuvem--1" data-sprite="nuvem" data-escala="4"></i>
+                <i class="nuvem nuvem--2" data-sprite="nuvem" data-escala="3"></i>
+                <i class="nuvem nuvem--3" data-sprite="nuvem" data-escala="5"></i>
+                <div class="montanhas montanhas--longe"></div>
+                <div class="montanhas montanhas--meio"></div>
+                <div class="montanhas montanhas--perto"></div>
+
+                <div class="titulo-placa px-win">
+                    <i data-sprite="lumi" data-escala="5"></i>
+                    <div>
+                        <h1 class="titulo-logo">LITERALMENTE</h1>
+                        <p class="titulo-sub">Treinamento de Compreensão</p>
+                    </div>
+                </div>
+
+                <p class="aperte rotulo">
+                    <i data-sprite="cursor" data-escala="3"></i>
+                    APERTE QUALQUER BOTÃO PARA JOGAR
+                    <i class="espelhado" data-sprite="cursor" data-escala="3"></i>
+                </p>
+                <p class="versao rotulo">v2.0 · semana 4</p>
+            </section>
+
+            <!-- ============ SELECAO DE MODO (CARTUCHOS) ============ -->
+            <section id="screen-mode" class="screen fundo-tiles">
+                <header class="faixa-topo">
+                    <span class="faixa-topo__titulo px-box rotulo">ESCOLHA SEU CARTUCHO</span>
+                    <span class="conexao px-box"><span class="led js-led" id="ws-status-dot"></span><span class="rotulo js-conexao" id="mode-status">CONECTANDO</span></span>
+                </header>
+
+                <div class="cartuchos">
+                    <div class="cartucho px-win selected" id="mode-card-foto" data-mode="FOTO">
+                        <i class="cartucho__cursor" data-sprite="cursor" data-escala="4"></i>
+                        <i class="cartucho__arte" data-sprite="cartucho_foto" data-escala="6"></i>
+                        <h2 class="cartucho__titulo rotulo">Decifrador<br>de Indiretas</h2>
+                        <p class="cartucho__desc">Situações do dia a dia em imagens. Descubra o que a pessoa quis dizer de verdade.</p>
+                        <p class="cartucho__meta rotulo"><span>7 fases · imagens</span><span class="cartucho__status" id="mode-status-foto">SELECIONADO</span></p>
+                    </div>
+
+                    <div class="cartucho px-win" id="mode-card-video" data-mode="VIDEO">
+                        <i class="cartucho__cursor" data-sprite="cursor" data-escala="4"></i>
+                        <i class="cartucho__arte" data-sprite="cartucho_voz" data-escala="6"></i>
+                        <h2 class="cartucho__titulo rotulo">Detetive<br>Vocal</h2>
+                        <p class="cartucho__desc">Vídeos com a mesma frase em entonações diferentes. Ouça e descubra a intenção.</p>
+                        <p class="cartucho__meta rotulo"><span>7 fases · vídeo</span><span class="cartucho__status" id="mode-status-video">DISPONÍVEL</span></p>
+                    </div>
+                </div>
+
+                <div class="dialogo dialogo--modo px-win">
+                    <div class="dialogo__retrato"><i data-sprite="lumi" data-escala="3"></i></div>
+                    <p class="dialogo__texto" id="mode-dialogo">
+                        Use a chave <span class="tecla tecla--modo tecla--mini">MODO</span> para trocar de cartucho.
+                        Aperte <span class="tecla tecla--1 tecla--mini">1</span> <span class="tecla tecla--2 tecla--mini">2</span>
+                        <span class="tecla tecla--3 tecla--mini">3</span> <span class="tecla tecla--4 tecla--mini">4</span> para começar!
+                    </p>
+                    <span class="dialogo__seta">▼</span>
+                </div>
+            </section>
+
+            <!-- ============ PERGUNTA (+ FEEDBACK EM SOBREPOSICAO) ============ -->
+            <section id="screen-question" class="screen fundo-tiles">
+                <header class="hud-topo">
+                    <div class="hud-fase px-box">
+                        <span class="rotulo">FASE</span>
+                        <span class="diamantes" id="hud-diamantes"></span>
+                        <span class="rotulo" id="hud-phase-indicator">1/7</span>
+                    </div>
+                    <div class="hud-modo px-box rotulo" id="hud-modo-nome">DECIFRADOR DE INDIRETAS</div>
+                    <div class="conexao px-box"><span class="led js-led"></span><span class="rotulo js-conexao">CONECTANDO</span></div>
+                </header>
+
+                <div class="pergunta">
+                    <div class="pergunta__esq">
+                        <div class="midia px-win">
+                            <video id="question-video" playsinline></video>
+                            <img id="question-image" alt="Imagem da situação desta fase" hidden>
+                            <p class="midia__vazia rotulo" id="midia-vazia" hidden>SEM IMAGEM</p>
+                        </div>
+                        <div class="dialogo dialogo--pergunta px-win">
+                            <div class="dialogo__retrato"><i data-sprite="lumi" data-escala="3"></i></div>
+                            <p class="dialogo__texto" id="question-title-text">O que a pessoa quis dizer?</p>
+                            <span class="dialogo__seta">▼</span>
+                        </div>
+                    </div>
+
+                    <div class="opcoes">
+                        <div class="option-card opt-red px-box" data-opt="1"><span class="tecla tecla--1">1</span><p class="option-text" id="opt-text-1"></p></div>
+                        <div class="option-card opt-green px-box" data-opt="2"><span class="tecla tecla--2">2</span><p class="option-text" id="opt-text-2"></p></div>
+                        <div class="option-card opt-yellow px-box" data-opt="3"><span class="tecla tecla--3">3</span><p class="option-text" id="opt-text-3"></p></div>
+                        <div class="option-card opt-blue px-box" data-opt="4"><span class="tecla tecla--4">4</span><p class="option-text" id="opt-text-4"></p></div>
+                        <p class="lembrete-conf px-box rotulo">Quanto mais certeza, mais <strong>perto do sensor</strong>:
+                            <span class="leg leg--alta"></span>perto ×2.0
+                            <span class="leg leg--media"></span>médio ×1.5
+                            <span class="leg leg--baixa"></span>longe ×1.0
+                        </p>
+                    </div>
+                </div>
+
+                <div class="feedback" id="feedback" aria-live="polite">
+                    <div class="feedback__janela px-win" id="feedback-panel">
+                        <div class="feedback__estrelas" id="feedback-estrelas"></div>
+                        <div class="feedback__icone" id="feedback-icone"></div>
+                        <h2 class="feedback__titulo" id="feedback-title">ACERTOU!</h2>
+                        <p class="feedback__xp rotulo" id="feedback-rpg-gain">+0 XP</p>
+                        <p class="feedback__dist" id="feedback-distance-info">Lendo o sensor...</p>
+                        <p class="feedback__continuar rotulo">Aperte qualquer botão para continuar <span class="pisca">▼</span></p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ============ FIM DE JOGO (TELA DE STATUS) ============ -->
+            <section id="screen-end" class="screen fundo-tiles">
+                <div class="fim-painel">
+                    <div class="status px-win">
+                        <p class="status__sub rotulo">FIM DE JOGO · <span id="end-modo">DECIFRADOR</span></p>
+                        <h2 class="status__titulo" id="end-rpg-rank">Explorador Iniciante</h2>
+                        <div class="status__nivel">
+                            <span class="nivel-chip rotulo" id="end-rpg-level">NV. 1</span>
+                            <div id="end-energia" class="energia--grande"></div>
+                            <span class="rotulo" id="end-rpg-total-label">0/140 XP</span>
+                        </div>
+                        <div class="status__estrelas" id="end-estrelas" aria-label="Resultado por fase"></div>
+                        <p class="status__legenda rotulo">
+                            <span class="leg leg--alta"></span>perto ×2.0
+                            <span class="leg leg--media"></span>médio ×1.5
+                            <span class="leg leg--baixa"></span>longe ×1.0
+                            <span class="leg leg--vazia"></span>não acertou
+                        </p>
+                        <div class="status__grade">
+                            <div class="px-box"><span class="rotulo">XP</span><strong id="final-score">0</strong></div>
+                            <div class="px-box"><span class="rotulo">Acertos</span><strong><span id="final-correct">0</span>/<span id="final-total">0</span></strong></div>
+                            <div class="px-box"><span class="rotulo">Dist. média</span><strong id="final-dist">--</strong></div>
+                        </div>
+                        <p class="status__dica">Análise completa no <a id="end-dashboard-link" href="/web/dashboard.html" target="_blank" rel="noopener"><strong>Diário de Aventura</strong></a></p>
+                    </div>
+
+                    <div class="wpp-qr px-win" id="end-relatorio-card">
+                        <p class="wpp-qr__titulo rotulo">RELATÓRIO DA PARTIDA</p>
+                        <div class="wpp-qr__moldura px-box">
+                            <img id="end-relatorio-qr-img" class="wpp-qr__img" alt="QR Code do relatório da partida">
+                        </div>
+                        <p class="wpp-qr__instrucao">Escaneie no celular para ver e compartilhar o PDF da partida</p>
+                        <a id="end-relatorio-link" class="wpp-qr__botao rotulo" href="#" target="_blank" rel="noopener">ABRIR RELATÓRIO</a>
+                    </div>
+                </div>
+                <p class="aperte aperte--fim rotulo">APERTE QUALQUER BOTÃO PARA JOGAR DE NOVO</p>
+            </section>
+
+            <!-- ============ RODAPE: MEDIDOR DE PONTUACAO + SENSOR ============ -->
+            <footer class="hud-rodape" id="hud-rodape">
+                <i data-sprite="coracao" data-escala="3"></i>
+                <span class="nivel-chip rotulo" id="rpg-level-badge">NV. 1</span>
+                <span class="rotulo hud-rodape__rot">PONTUAÇÃO</span>
+                <div id="hud-energia"></div>
+                <span class="rotulo hud-rodape__xp" id="rpg-vertical-score">0/140</span>
+                <span class="hud-rodape__sep"></span>
+                <i data-sprite="sensor" data-escala="2" data-troca="k:p"></i>
+                <span class="rotulo hud-rodape__rot">SENSOR</span>
+                <div class="prox" id="hud-prox" data-nivel="0"><span class="prox__bloco"></span><span class="prox__bloco"></span><span class="prox__bloco"></span></div>
+                <span class="rotulo hud-rodape__dist" id="hud-distance-value">-- cm</span>
+                <span class="rotulo hud-rodape__mult" id="rpg-vertical-mult">×1.0</span>
+            </footer>
+        </div>
+    </div>
+
+    <div id="fps-meter" class="fps rotulo" hidden></div>
+
+    <!-- ============ PAINEL DE SIMULACAO ("cartucho de debug") ============ -->
+    <aside id="mock-panel" class="mock px-win recolhido">
+        <div class="mock__cabecalho">
+            <span class="rotulo mock__titulo">Debug</span>
+            <button id="mock-toggle-btn" class="mock__mini" title="Minimizar/Expandir">+</button>
+        </div>
+        <div class="mock__corpo" id="mock-panel-body">
+            <label class="mock__linha" for="mock-dist-slider">Sensor HC-SR04: <strong id="mock-dist-label">15 cm</strong> <code id="mock-code-preview">D015</code></label>
+            <input type="range" id="mock-dist-slider" min="5" max="120" value="15">
+            <div class="mock__chips">
+                <button class="mock-chip" data-dist="15">15 cm</button>
+                <button class="mock-chip" data-dist="45">45 cm</button>
+                <button class="mock-chip" data-dist="90">90 cm</button>
+                <button class="mock-chip" data-dist="999">Timeout</button>
+            </div>
+            <div class="mock__acoes">
+                <button id="btn-mock-cartucho" title="Envia 'I'">Cartucho (I)</button>
+                <button id="btn-mock-mode-screen" title="Envia 'M'">Tela modo (M)</button>
+                <button id="btn-mock-mode-toggle" title="Alterna 'M'/'V'">Trocar modo</button>
+                <button id="btn-mock-start" title="Envia 'S'">Iniciar (S)</button>
+                <button id="btn-mock-dist" title="Envia só Dxxx">Só distância</button>
+                <button id="btn-mock-hit" class="ok" title="Envia '1Dxxx'">Acerto + dist</button>
+                <button id="btn-mock-err" class="erro" title="Envia '0Dxxx'">Erro + dist</button>
+                <button id="btn-mock-next" title="Envia 'P'">Avançar (P)</button>
+                <button id="btn-mock-reset" title="Envia 'R'">Reset (R)</button>
+            </div>
+            <p class="mock__teclas">Teclado: <b>I</b> inserir cartucho · <b>1–4</b> responder · <b>M</b> trocar modo · <b>R</b> reset · <b>F</b> medidor de FPS · <b>D</b> abre/fecha este painel</p>
+            <p class="mock__log" id="mock-serial-log">UART RX: aguardando pacotes...</p>
+        </div>
+    </aside>
+
+    <script src="js/sprites.js?v=4"></script>
+    <script src="js/pixel-ui.js?v=4"></script>
+    <script src="script.js?v=6"></script>
+</body>
+
+</html>

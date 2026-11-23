@@ -1,0 +1,175 @@
+{
+  "id": "2026-11-08_17-24-05",
+  "origem": "simulacao",
+  "modo": "VIDEO",
+  "status": "completa",
+  "inicio": "2026-11-08T17:24:05-03:00",
+  "fim": "2026-11-08T17:24:49-03:00",
+  "apelido": "",
+  "notas": "",
+  "rodadas": [
+    {
+      "fase": 1,
+      "acertou": true,
+      "distancia_cm": 19,
+      "timeout": false,
+      "peso": 2.0,
+      "pontos": 20,
+      "tempo_resposta_ms": 2191
+    },
+    {
+      "fase": 2,
+      "acertou": true,
+      "distancia_cm": 14,
+      "timeout": false,
+      "peso": 2.0,
+      "pontos": 20,
+      "tempo_resposta_ms": 2408
+    },
+    {
+      "fase": 3,
+      "acertou": false,
+      "distancia_cm": 92,
+      "timeout": false,
+      "peso": 1.0,
+      "pontos": 0,
+      "tempo_resposta_ms": 8116
+    },
+    {
+      "fase": 4,
+      "acertou": true,
+      "distancia_cm": 73,
+      "timeout": false,
+      "peso": 1.0,
+      "pontos": 10,
+      "tempo_resposta_ms": 5872
+    },
+    {
+      "fase": 5,
+      "acertou": true,
+      "distancia_cm": 64,
+      "timeout": false,
+      "peso": 1.0,
+      "pontos": 10,
+      "tempo_resposta_ms": 4545
+    },
+    {
+      "fase": 6,
+      "acertou": true,
+      "distancia_cm": 26,
+      "timeout": false,
+      "peso": 2.0,
+      "pontos": 20,
+      "tempo_resposta_ms": 3408
+    },
+    {
+      "fase": 7,
+      "acertou": true,
+      "distancia_cm": null,
+      "timeout": true,
+      "peso": 1.0,
+      "pontos": 10,
+      "tempo_resposta_ms": 4470
+    }
+  ],
+  "resumo": {
+    "pontos": 90,
+    "maximo": 140,
+    "acertos": 6,
+    "fases": 7,
+    "nivel": 3,
+    "titulo": "Comunicador Confiante",
+    "distancia_media_cm": 48.0,
+    "tempo_medio_ms": 4430
+  },
+  "eventos": [
+    {
+      "t_ms": 0,
+      "ev": "S"
+    },
+    {
+      "t_ms": 2491,
+      "ev": "1"
+    },
+    {
+      "t_ms": 2491,
+      "ev": "D019"
+    },
+    {
+      "t_ms": 3942,
+      "ev": "P"
+    },
+    {
+      "t_ms": 6650,
+      "ev": "1"
+    },
+    {
+      "t_ms": 6650,
+      "ev": "D014"
+    },
+    {
+      "t_ms": 8277,
+      "ev": "P"
+    },
+    {
+      "t_ms": 16693,
+      "ev": "0"
+    },
+    {
+      "t_ms": 16693,
+      "ev": "D092"
+    },
+    {
+      "t_ms": 17810,
+      "ev": "P"
+    },
+    {
+      "t_ms": 23982,
+      "ev": "1"
+    },
+    {
+      "t_ms": 23982,
+      "ev": "D073"
+    },
+    {
+      "t_ms": 25873,
+      "ev": "P"
+    },
+    {
+      "t_ms": 30718,
+      "ev": "1"
+    },
+    {
+      "t_ms": 30718,
+      "ev": "D064"
+    },
+    {
+      "t_ms": 32714,
+      "ev": "P"
+    },
+    {
+      "t_ms": 36421,
+      "ev": "1"
+    },
+    {
+      "t_ms": 36421,
+      "ev": "D026"
+    },
+    {
+      "t_ms": 38000,
+      "ev": "P"
+    },
+    {
+      "t_ms": 42770,
+      "ev": "1"
+    },
+    {
+      "t_ms": 42770,
+      "ev": "D999"
+    },
+    {
+      "t_ms": 44022,
+      "ev": "F"
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+Quartus Prime Archive log --	C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/quartus/literalmente_circuito_restored/literalmente_circuito.qarlog
+
+Archive:	C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/quartus/literalmente_circuito_restored/literalmente_circuito.qar
+Date:		Mon Nov 09 15:25:21 2026
+Quartus Prime		20.1.1 Build 720 11/11/2020 SJ Lite Edition
+
+	=========== Files Selected: ===========
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/quartus/literalmente_circuito_restored/assignment_defaults.qdf
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/quartus/literalmente_circuito_restored/literalmente_circuito.qpf
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/quartus/literalmente_circuito_restored/literalmente_circuito.qsf
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/comparador_85.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/contador_163.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/contador_bcd_3digitos.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/contador_cm.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/contador_cm_fd.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/contador_cm_uc.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/contador_m.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/control_unit.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/datapath.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/debounce.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/deslocador_n.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/diagnostico_uart.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/edge_detector.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/estado7seg.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/gerador_pulso.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/hexa7seg.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/interface_hcsr04.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/interface_hcsr04_fd.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/interface_hcsr04_uc.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/literalmente_circuito.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/literalmente_circuito_tb.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/registrador_4.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/registrador_n.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/sensor_periodico.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/sync_rom_16x4.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/teste_serial_uart_tb.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/tx_serial_8N1.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/tx_serial_8N1_fd.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/tx_serial_uc.v
+C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem3/verilogs/uart_jogo_distancia.v
+	======= Total: 33 files to archive =======
+
+	================ Status: ===============
+All files archived successfully.
+
+
+******* Archived project restoration attempt on Mon Nov 16 12:24:18 2026
+Source archive file:	C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem4/quartus/literalmente_circuito.qar
+Archive was extracted into	C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem4/quartus/literalmente_circuito_restored/
+		 - successfully.
+
+
+******* Archived project restoration attempt on Mon Nov 16 12:25:30 2026
+Source archive file:	C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem4/quartus/literalmente_circuito.qar
+Archive was extracted into	C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem4/quartus/literalmente_circuito_restored/
+		 - successfully.
+
+
+******* Archived project restoration attempt on Mon Nov 16 12:30:01 2026
+Source archive file:	C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem4/quartus/literalmente_circuito.qar
+Archive was extracted into	C:/Users/gabi/OneDrive/Área de Trabalho/gabi/poli/poli 2026.3/laboratório de projeto de sistemas digitais 2/labdig2/sem4/quartus/literalmente_circuito_restored/
+		 - successfully.
+
+
+******* Archived project restoration attempt on Wed Nov 18 09:19:11 2026
+Source archive file:	C:/Projetos/T6BA3/github/labdig2/sem4/quartus/literalmente_circuito.qar
+Archive was extracted into	C:/Projetos/T6BA3/github/labdig2/sem4/quartus/literalmente_circuito_restored/
+		 - successfully.
