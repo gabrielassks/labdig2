@@ -69,12 +69,16 @@ set_location_assignment PIN_M9 -to clock
 set_location_assignment PIN_U13 -to reset
 
 # ------------------------------------------------------------------------------
-# ENTRADAS: BOTÃ•ES FÃSICOS DE ARCADE (Conectados no header GPIO_0)
+# ENTRADAS: BOTÃ•ES FÃSICOS DE ARCADE (Conectados no header GPIO_1)
 # ------------------------------------------------------------------------------
-set_location_assignment PIN_U7 -to botoes[0]
-set_location_assignment PIN_W9 -to botoes[1]
-set_location_assignment PIN_M7 -to botoes[2]
-set_location_assignment PIN_M6 -to botoes[3]
+set_location_assignment PIN_E16 -to botao_iniciar
+
+set_location_assignment PIN_F15 -to botao_sistema
+
+set_location_assignment PIN_F12 -to botoes[0]
+set_location_assignment PIN_G15 -to botoes[1]
+set_location_assignment PIN_G12 -to botoes[2]
+set_location_assignment PIN_K16 -to botoes[3]
 
 # ------------------------------------------------------------------------------
 # SAÃDAS: MÃ“DULO LED RGB KY-009 (Conectados no header GPIO_1)
