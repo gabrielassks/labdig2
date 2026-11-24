@@ -1,4 +1,4 @@
-# LiteralMente 2.0 — Semana 4: como rodar
+# LiteralMente 2.0 — Semana 5: como rodar
 
 O software é um único programa Python (`servidor.py`). Ele serve o jogo e o dashboard no navegador e, quando há placa, lê a FPGA pela serial. Não precisa de internet.
 
@@ -26,7 +26,7 @@ Há dois jeitos de rodar:
 
 ### 1. Instalar a dependência (uma vez)
 
-Abra o terminal (PowerShell ou Prompt) dentro da pasta `sem4` e rode:
+Abra o terminal (PowerShell ou Prompt) dentro da pasta `sem5` e rode:
 
 ```bat
 py -3 -m pip install -r requirements.txt
@@ -67,14 +67,14 @@ Dê dois cliques em **`ABRIR_DASHBOARD_WINDOWS.bat`**. Se o servidor já estiver
 ### 1. Instalar a dependência (uma vez)
 
 ```bash
-cd ~/labdig2/sem4
+cd ~/labdig2/sem5
 python3 -m pip install -r requirements.txt
 ```
 
 ### 2a. Rodar em simulação (sem placa)
 
 ```bash
-cd ~/labdig2/sem4
+cd ~/labdig2/sem5
 python3 servidor.py --mock
 ```
 
@@ -130,6 +130,50 @@ Com a FPGA conectada, o teclado não controla o jogo; só os botões da placa. O
 
 ---
 
+## Controle USB (plano B do controle impresso)
+
+Se o controle impresso falhar, dá para jogar com um joystick USB estilo SNES (ex.: Super N-SNES) ligado no **PC**. O navegador lê o controle (Gamepad API), então não precisa de driver nem de `usbipd`: plugue o joystick no **Windows** e use o Chrome ou o Edge.
+
+Ao abrir **`INICIAR_FPGA_WINDOWS.bat`**, ele pergunta qual controle vai ser usado:
+
+| Opção | O que acontece | Comando equivalente |
+|---|---|---|
+| **1** Controle impresso | Como sempre: os botões estão nos GPIO da FPGA. O joystick é ignorado. | `py -3 servidor.py COM3 --controle impresso` |
+| **2** USB via FPGA | Cada botão do joystick vira 1 byte que o servidor manda para o `UART_RX` da placa. A FPGA trata o byte como um aperto do botão físico, então continua decidindo tudo (gabarito, sensor e FSM). | `py -3 servidor.py COM3 --controle usb` |
+| **3** USB só no PC | Sem placa: o jogo roda em simulação e o joystick faz o papel do teclado. | `py -3 servidor.py --mock --controle usb` |
+
+Na opção 2, se a porta COM não abrir, o servidor cai sozinho em simulação e o joystick continua funcionando, como na opção 3.
+
+### Fiação extra da opção 2
+
+Além do RXD→`UART_TX` (PIN_T18) e do GND, ligue o **TXD do CP2102 no `UART_RX` (PIN_T15)**. É o mesmo CP2102 e a mesma porta COM. O pino tem pull-up interno, então sem o fio o controle impresso funciona normalmente. Os dois podem até ser usados juntos.
+
+Antes, compile no Quartus e grave a placa de novo (módulos `rx_serial_8N1.v` e `controle_serial.v`).
+
+### Botões
+
+| Joystick | Botão da placa | Byte serial |
+|---|---|---|
+| Y / X / B / A | alternativas 1 / 2 / 3 / 4 (`botoes[0..3]`) | `1` `2` `3` `4` |
+| Select | botão de sistema (avança no logo, troca o modo, interrompe a partida) | `S` |
+| Start | botão iniciar (insere o cartucho) | `I` |
+| L + R juntos | reset (KEY0) | `R` |
+| D-pad ← → | troca o modo na tela de cartuchos (o mesmo que Select) | `S` |
+
+Na FPGA, cada byte segura a linha do botão em nível baixo por cerca de 60 ms (mais que os 20 ms do debouncer), então a placa vê um aperto normal.
+
+### Calibração (tecla `G`)
+
+Controles genéricos nem sempre numeram os botões na mesma ordem. Com o jogo aberto, aperte **`G`**:
+
+- o painel mostra o nome do controle e o índice de cada botão apertado;
+- **`C`** pede, em ordem, cada botão (alternativas 1–4, Select, Start, L, R) e salva o mapa neste navegador;
+- **`X`** volta ao mapa padrão e **`G`** fecha o painel.
+
+O Chrome só detecta o controle **depois do primeiro botão apertado** com a aba em foco. Até isso acontecer, aparece o aviso "Aperte qualquer botão do controle USB".
+
+---
+
 ## Partidas e dashboard
 
 - Cada partida vira um arquivo em `dados/partidas/AAAA-MM-DD_HH-MM-SS.json`, salvo ao fim do jogo (`F`) ou quando ela é interrompida (`R`, ou troca de modo no meio). Essa pasta não vai para o git.
@@ -169,7 +213,7 @@ http://localhost:8000/web/dashboard.html?aba=progresso
 Da raiz do repositório (`labdig2`):
 
 ```bash
-python3 -m unittest discover -s sem4/testes -v
+python3 -m unittest discover -s sem5/testes -v
 ```
 
 ---
