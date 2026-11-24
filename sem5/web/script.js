@@ -49,6 +49,7 @@ let UltimoCodigoDistancia = "---";
 let historicoFases = [];      // [{acertou, distancia, codigo, peso, pontos}]
 let ws = null;
 let modoHardware = "MOCK";
+let tipoControle = "IMPRESSO";   // 'USB' quando o servidor roda com --controle usb
 let wsConectado = false;
 let recebendoDistanciaDaRodada = false;
 let ultimoResultadoRodada = null; // true (acerto), false (erro), ou null
@@ -584,7 +585,10 @@ function limparDistanciaRodada() {
 function atualizarConexao() {
     let rotulo = 'OFFLINE · LOCAL';
     let classe = '';
-    if (wsConectado && modoHardware === 'REAL') { rotulo = 'FPGA ONLINE'; classe = 'online'; }
+    if (wsConectado && modoHardware === 'REAL') {
+        rotulo = tipoControle === 'USB' ? 'FPGA · CONTROLE USB' : 'FPGA ONLINE';
+        classe = 'online';
+    }
     else if (wsConectado) { rotulo = 'SIMULAÇÃO'; classe = 'sim'; }
     document.querySelectorAll('.js-conexao').forEach(el => { el.textContent = rotulo; });
     document.querySelectorAll('.js-led').forEach(el => {
@@ -605,6 +609,7 @@ function configurarModo(modo) {
  */
 function tratarComandoFPGA(comando) {
     if (comando.startsWith('MODE:')) { configurarModo(comando.substring(5)); return; }
+    if (comando.startsWith('CONTROLE:')) { tipoControle = comando.substring(9); atualizarConexao(); return; }
     if (comando.startsWith('RELATORIO_QR:')) {
         try { aplicarDadosQrRelatorio(JSON.parse(comando.substring(13))); } catch (_) {}
         return;
@@ -697,74 +702,91 @@ document.addEventListener('keydown', (event) => {
         return;
     }
 
-    if (modoHardware === 'REAL') return;
+    // Calibração do controle USB (mostra o índice de cada botão apertado)
+    if (key === 'G' && !event.repeat) {
+        window.ControleUSB?.alternarCalibracao();
+        return;
+    }
 
-    if (key === 'D' && !event.repeat) {
+    if (event.repeat && key !== 'R') return;
+    if (acaoTecla(key)) event.preventDefault();
+});
+
+/**
+ * Ação de uma tecla no modo simulação. Usada pelo teclado e pelo controle USB
+ * (que chega aqui como se fosse a tecla equivalente). Retorna true se tratou.
+ */
+function acaoTecla(key) {
+    if (modoHardware === 'REAL') return false;
+
+    if (key === 'D') {
         alternarPainelDebug();
-        return;
+        return true;
     }
 
-    if (key === 'R' && !isAnimating) {
-        dispararPacoteMock('R');
-        return;
+    if (key === 'R') {
+        if (!isAnimating) dispararPacoteMock('R');
+        return true;
     }
 
-    if (isAnimating || event.repeat) return;
+    if (isAnimating) return false;
 
     switch (currentScreen) {
         case 'insert':
             // Simula o botao iniciar da placa (unico botao aceito nesta tela)
             if (['I', 'ENTER', ' '].includes(key)) {
-                event.preventDefault();
                 dispararPacoteMock('I');
+                return true;
             }
             break;
 
         case 'start':
             if (['1', '2', '3', '4', 'M', 'S', 'ENTER', ' '].includes(key)) {
-                event.preventDefault();
                 dispararPacoteMock('M');
+                return true;
             }
             break;
 
         case 'mode':
             if (['T', 'TAB', '0', 'ARROWLEFT', 'ARROWRIGHT', 'M', 'V'].includes(key)) {
-                event.preventDefault();
                 const proximoPacote = (modoSelecionado === 'FOTO') ? 'V' : 'M';
                 dispararPacoteMock(proximoPacote);
+                return true;
             } else if (['1', '2', '3', '4', 'S', 'ENTER', ' '].includes(key)) {
-                event.preventDefault();
                 dispararPacoteMock('S');
+                return true;
             }
             break;
 
         case 'question':
             if (['1', '2', '3', '4'].includes(key)) {
                 processAnswer(parseInt(key, 10));
+                return true;
             } else if (key === 'M') {
-                event.preventDefault();
                 dispararPacoteMock('I');
+                return true;
             }
             break;
 
         case 'feedback':
             if (key === 'M') {
-                event.preventDefault();
                 dispararPacoteMock('I');
+                return true;
             } else if (['P', '1', '2', '3', '4', 'ENTER', ' '].includes(key)) {
-                event.preventDefault();
                 pedirAvanco();
+                return true;
             }
             break;
 
         case 'end':
             if (['1', '2', '3', '4', 'M', 'S', 'ENTER', ' '].includes(key)) {
-                event.preventDefault();
                 dispararPacoteMock('M');
+                return true;
             }
             break;
     }
-});
+    return false;
+}
 
 // Inicialização da página, cliques e painel de simulação
 window.addEventListener('load', () => {
