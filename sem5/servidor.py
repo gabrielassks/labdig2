@@ -31,6 +31,8 @@ Uso:
    python servidor.py /dev/ttyUSB0      (FPGA real no Linux)
    python servidor.py --mock            (simulacao, sem placa)
    python servidor.py --mock --dados minha_pasta
+   python servidor.py COM3 --controle usb   (plano B: joystick USB no PC repassado ao UART_RX da FPGA)
+   python servidor.py --mock --controle usb (joystick USB jogando so no PC, sem placa)
 """
 
 from __future__ import annotations
@@ -93,6 +95,30 @@ MIME_TYPES = {
 
 clientes_ws = set()
 fpga_global = None
+
+# Controle em uso: 'impresso' (botoes ligados nos GPIO da FPGA) ou 'usb' (joystick no PC).
+# Com 'usb' e FPGA conectada, o navegador manda 'BTN:x' e o servidor escreve o byte x
+# no UART_RX da placa, que o trata como um aperto do botao fisico correspondente.
+CONTROLE_GLOBAL = "impresso"
+BOTOES_USB_PERMITIDOS = ("1", "2", "3", "4", "S", "I", "R")
+
+
+def repassar_botao_usb(msg: str) -> bool:
+    """Trata 'BTN:x' do navegador. Retorna True se a mensagem era um botao USB (repassado ou nao)."""
+    if not msg.startswith("BTN:"):
+        return False
+    botao = msg[4:]
+    if fpga_global is None or CONTROLE_GLOBAL != "usb":
+        return True
+    if botao not in BOTOES_USB_PERMITIDOS:
+        print(f"⚠️  [USB -> FPGA] Botão desconhecido ignorado: {botao!r}")
+        return True
+    try:
+        fpga_global.write(botao.encode("ascii"))
+        print(f"🎮 [USB -> FPGA] Botão '{botao}' enviado ao UART_RX")
+    except Exception as e:
+        print(f"⚠️  [USB -> FPGA] Falha ao escrever na serial: {e}")
+    return True
 
 PASTA_DADOS = os.path.join(ROOT_DIR, "dados", "partidas")
 PASTA_EXEMPLO = os.path.join(ROOT_DIR, "dados", "exemplo")
@@ -194,6 +220,7 @@ async def tratar_cliente_ws(reader: asyncio.StreamReader, writer: asyncio.Stream
     clientes_ws.add(writer)
     # Identifica no navegador se o processo usa um CP2102 real ou o simulador.
     writer.write(criar_frame_ws_texto('MODE:' + ('MOCK' if fpga_global is None else 'REAL')))
+    writer.write(criar_frame_ws_texto('CONTROLE:' + CONTROLE_GLOBAL.upper()))
     await writer.drain()
     print(f"🌐 Navegador conectado ao WebSocket! (Clientes ativos: {len(clientes_ws)})")
 
@@ -203,6 +230,8 @@ async def tratar_cliente_ws(reader: asyncio.StreamReader, writer: asyncio.Stream
             if msg is None:
                 break
             msg = msg.strip()
+            if repassar_botao_usb(msg):
+                continue
             if msg and fpga_global is None:
                 # Somente em modo MOCK: nunca confundir cliques com a FPGA real.
                 print(f"🧪 [Mock/Front -> Servidor] Pacote simulado: {msg}")
@@ -1283,6 +1312,16 @@ async def main():
         if i + 1 < len(argv):
             RELATORIO_HOST = argv[i + 1]
             del argv[i:i + 2]
+    global CONTROLE_GLOBAL
+    if "--controle" in argv:
+        i = argv.index("--controle")
+        if i + 1 < len(argv):
+            valor = argv[i + 1].strip().lower()
+            if valor in ("usb", "impresso"):
+                CONTROLE_GLOBAL = valor
+            else:
+                print(f"⚠️  --controle '{valor}' inválido (use usb ou impresso). Usando 'impresso'.")
+            del argv[i:i + 2]
     if "--sem-wpp" in argv:
         WPP_HABILITADO = False
         argv.remove("--sem-wpp")
@@ -1326,6 +1365,11 @@ async def main():
     if HTTPS_ATIVO:
         print(f" 📱 Celular:   https://{RELATORIO_HOST or descobrir_ip_lan()}:{PORTA_HTTPS}  (aceite o aviso do certificado na 1ª vez)")
     print(f" 💾 Partidas salvas em: {PASTA_DADOS}")
+    if CONTROLE_GLOBAL == "usb":
+        destino = "repassado ao UART_RX da FPGA" if fpga is not None else "simulação no PC (sem placa)"
+        print(f" 🎮 Controle:  USB (joystick no navegador, {destino})")
+    else:
+        print(" 🎮 Controle:  impresso (botões ligados na FPGA)")
     print(f" 🔌 WebSocket escutando em: ws://localhost:{PORTA_WS}")
     print("=======================================================================")
 

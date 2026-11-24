@@ -426,5 +426,56 @@ class TestRelatorioWhatsApp(BaseRegistro):
         self.assertEqual(c1, c3)
 
 
+class SerialFalsa:
+    def __init__(self):
+        self.escritos = []
+
+    def write(self, dados):
+        self.escritos.append(dados)
+        return len(dados)
+
+
+class TestControleUSB(unittest.TestCase):
+    """Plano B: joystick USB no PC repassado ao UART_RX da FPGA."""
+
+    def setUp(self):
+        self._fpga, self._controle = servidor.fpga_global, servidor.CONTROLE_GLOBAL
+        self.serial = SerialFalsa()
+
+    def tearDown(self):
+        servidor.fpga_global, servidor.CONTROLE_GLOBAL = self._fpga, self._controle
+
+    def repassar(self, msg):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return servidor.repassar_botao_usb(msg)
+
+    def test_botao_vai_para_a_fpga_com_controle_usb(self):
+        servidor.fpga_global, servidor.CONTROLE_GLOBAL = self.serial, "usb"
+        for b in ("3", "S", "I", "R"):
+            self.assertTrue(self.repassar("BTN:" + b))
+        self.assertEqual(self.serial.escritos, [b"3", b"S", b"I", b"R"])
+
+    def test_ignorado_com_controle_impresso(self):
+        servidor.fpga_global, servidor.CONTROLE_GLOBAL = self.serial, "impresso"
+        self.assertTrue(self.repassar("BTN:1"))
+        self.assertEqual(self.serial.escritos, [])
+
+    def test_botao_desconhecido_ignorado(self):
+        servidor.fpga_global, servidor.CONTROLE_GLOBAL = self.serial, "usb"
+        for msg in ("BTN:9", "BTN:", "BTN:12", "BTN:D015"):
+            self.assertTrue(self.repassar(msg))
+        self.assertEqual(self.serial.escritos, [])
+
+    def test_sem_fpga_nao_escreve(self):
+        servidor.fpga_global, servidor.CONTROLE_GLOBAL = None, "usb"
+        self.assertTrue(self.repassar("BTN:1"))
+
+    def test_mensagem_comum_nao_e_botao_usb(self):
+        servidor.fpga_global, servidor.CONTROLE_GLOBAL = self.serial, "usb"
+        self.assertFalse(self.repassar("1D015"))
+        self.assertFalse(self.repassar("M"))
+        self.assertEqual(self.serial.escritos, [])
+
+
 if __name__ == "__main__":
     unittest.main()
