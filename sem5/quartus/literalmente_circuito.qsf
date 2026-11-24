@@ -71,9 +71,12 @@ set_location_assignment PIN_U13 -to reset
 # ------------------------------------------------------------------------------
 # ENTRADAS: BOTÃ•ES FÃSICOS DE ARCADE (Conectados no header GPIO_1)
 # ------------------------------------------------------------------------------
-set_location_assignment PIN_E16 -to botao_iniciar
+# PIN_E16 (GPIO_1_D25) e PIN_F15 (GPIO_1_D27) estao QUEIMADOS nesta placa: nao usar.
+# botao_iniciar -> GPIO_1_D5 (pino 6 do JP2)
+set_location_assignment PIN_B13 -to botao_iniciar
 
-set_location_assignment PIN_F15 -to botao_sistema
+# botao_sistema -> GPIO_1_D7 (pino 8 do JP2)
+set_location_assignment PIN_D13 -to botao_sistema
 
 set_location_assignment PIN_F12 -to botoes[0]
 set_location_assignment PIN_G15 -to botoes[1]

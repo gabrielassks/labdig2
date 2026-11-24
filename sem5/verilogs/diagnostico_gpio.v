@@ -18,7 +18,8 @@
  *    LEDR2 : algum pino de GPIO_0 em 0     LEDR3 : mais de um em 0
  *
  *  Esperado no LiteralMente (projeto literalmente_circuito):
- *    botao_iniciar -> GPIO_1_D25 (pino 28)   botao_sistema -> GPIO_1_D27 (pino 32)
+ *    botao_iniciar -> GPIO_1_D5 (pino 6)     botao_sistema -> GPIO_1_D7 (pino 8)
+ *    (GPIO_1_D25/PIN_E16 e GPIO_1_D27/PIN_F15 estao queimados nesta placa)
  *    botoes[0..3]  -> GPIO_1_D29/D31/D33/D35 (pinos 34/36/38/40)
  *--------------------------------------------------------------
  */

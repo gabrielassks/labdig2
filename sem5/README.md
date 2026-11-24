@@ -263,8 +263,10 @@ O que o `literalmente_circuito` espera:
 
 | Botão | Sinal | Pino do JP2 | Pino da FPGA |
 |---|---|---|---|
-| iniciar | GPIO_1_D25 | 28 | PIN_E16 |
-| sistema | GPIO_1_D27 | 32 | PIN_F15 |
+| iniciar | GPIO_1_D5 | 6 | PIN_B13 |
+| sistema | GPIO_1_D7 | 8 | PIN_D13 |
 | alternativas 1–4 | GPIO_1_D29 / D31 / D33 / D35 | 34 / 36 / 38 / 40 | PIN_F12 / G15 / G12 / K16 |
 
-Se o display mostrar outro número para o iniciar ou o sistema, mude o fio ou troque o `PIN_` correspondente no `literalmente_circuito.qsf` (tabela de pinos em `DE0-CV-pintable.pdf`, na raiz do repositório). Atenção: `GPIO_1_D25` **não** é o pino 25 do conector.
+> ⚠️ Os pinos **PIN_E16** (GPIO_1_D25, pino 28) e **PIN_F15** (GPIO_1_D27, pino 32) estão **queimados** nesta DE0-CV. Por isso o iniciar e o sistema foram movidos para o PIN_B13 e o PIN_D13. Não use o 28 e o 32 para nada.
+
+Se o display mostrar outro número para o iniciar ou o sistema, mude o fio ou troque o `PIN_` correspondente no `literalmente_circuito.qsf` (tabela de pinos em `DE0-CV-pintable.pdf`, na raiz do repositório). Atenção: `GPIO_1_D5` **não** é o pino 5 do conector.
