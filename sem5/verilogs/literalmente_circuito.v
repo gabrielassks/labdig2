@@ -16,7 +16,9 @@ module literalmente_circuito (
     output [6:0] db_gab,
     output [6:0] db_endereco,
     output [6:0] sensor_db_estado, // Segmentos do HEX5: estado decodificado da FSM HC-SR04
-    output [3:0] leds
+    output [3:0] leds,
+    output       led_sistema,   // LEDR4: acende com o botão de sistema apertado (debug)
+    output       led_iniciar    // LEDR5: acende com o botão iniciar apertado (debug)
 );
 
     wire jogada_feita_w, pulso_sistema_w, pulso_iniciar_w, modo_jogo_w, acertou_w, fim_w, limpa_w, registra_w, zera_rod_w, conta_rod_w, tx_partida_w;
@@ -82,7 +84,9 @@ module literalmente_circuito (
         .db_rodada(s_rodada), 
         .db_gabarito(s_gab),
         .reset_limpo(reset_limpo),
-        .db_botoes(leds)
+        .db_botoes(leds),
+        .db_sistema(led_sistema),
+        .db_iniciar(led_iniciar)
     );
 
     control_unit UC (

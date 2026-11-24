@@ -244,4 +244,5 @@ python3 -m unittest discover -s sem5/testes -v
 | Selo "OFFLINE · LOCAL" no jogo | A página foi aberta como arquivo, sem servidor. Abra pelo endereço `localhost:8000`. |
 | Vídeo do Detetive Vocal sem som | O navegador bloqueia som automático até o primeiro clique ou tecla na página. |
 | FPGA não responde | Confira a porta COM, o GND em comum e se o Tera Term está fechado. Veja também `TESTE_SERIAL.md`. |
+| Botão iniciar (ou sistema) do controle impresso não faz nada | Olhe o **LEDR5** (iniciar) e o **LEDR4** (sistema): eles acendem enquanto o botão está apertado. Se ficam **sempre acesos**, o pino está lido como apertado o tempo todo (sem pull-up ou em curto com o GND). Se **nunca acendem**, o sinal não chega no pino (PIN_E16 = GPIO_1_D25, pino 28 do JP2). Se acendem e o jogo não reage, lembre que o iniciar só funciona na **tela escura** ("insira o cartucho"), logo depois do reset. Nas outras telas quem age é o botão de sistema e as alternativas. |
 | Mudanças no código não aparecem | Recarregue com `Ctrl+F5`. |

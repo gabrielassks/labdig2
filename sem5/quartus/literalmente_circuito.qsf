@@ -80,6 +80,16 @@ set_location_assignment PIN_G15 -to botoes[1]
 set_location_assignment PIN_G12 -to botoes[2]
 set_location_assignment PIN_K16 -to botoes[3]
 
+# Pull-up interno nos botoes: o botao liga o pino ao GND (ativo em nivel baixo).
+# Sem pull-up, com o botao solto o pino fica flutuando e pode ser lido como
+# "apertado o tempo todo" (o detector de borda nunca ve o aperto).
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to botao_iniciar
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to botao_sistema
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to botoes[0]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to botoes[1]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to botoes[2]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to botoes[3]
+
 # ------------------------------------------------------------------------------
 # SAÃDAS: MÃ“DULO LED RGB KY-009 (Conectados no header GPIO_1)
 # ------------------------------------------------------------------------------
@@ -137,6 +147,8 @@ set_location_assignment PIN_AA2 -to leds[0]
 set_location_assignment PIN_AA1 -to leds[1]
 set_location_assignment PIN_W2 -to leds[2]
 set_location_assignment PIN_Y3 -to leds[3]
+set_location_assignment PIN_N2 -to led_sistema
+set_location_assignment PIN_N1 -to led_iniciar
 set_location_assignment PIN_B12 -to sensor_echo
 set_location_assignment PIN_A12 -to sensor_trigger
 set_location_assignment PIN_L2 -to sensor_pronto

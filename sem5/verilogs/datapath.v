@@ -22,7 +22,9 @@ module datapath (
     output [3:0] db_rodada,      // Contador de fases (0 a 6)
     output [3:0] db_gabarito,    // Saída atual da ROM
     output       reset_limpo,
-    output [3:0] db_botoes
+    output [3:0] db_botoes,
+    output       db_sistema,     // Botão de sistema limpo (1 = apertado), para LED de debug
+    output       db_iniciar      // Botão iniciar limpo (1 = apertado), para LED de debug
 );
 
     wire [3:0] botoes_limpos;
@@ -38,6 +40,8 @@ module datapath (
     assign s_sistema_corrigido = ~s_sistema_limpo;
     assign s_iniciar_corrigido = ~s_iniciar_limpo;
     assign db_botoes           = botoes_corrigidos;
+    assign db_sistema          = s_sistema_corrigido;
+    assign db_iniciar          = s_iniciar_corrigido;
 
     // 1. Debouncers dos botões de alternativa, reset, botão de sistema e botão de iniciar
     debouncer db0 (.clk(clock), .rst_n(1'b1), .button_in(botoes_fisicos[0]), .button_out(botoes_limpos[0]));
