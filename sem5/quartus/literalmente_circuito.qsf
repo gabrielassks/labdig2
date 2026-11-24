@@ -131,6 +131,7 @@ set_location_assignment PIN_V18 -to db_endereco[5]
 set_location_assignment PIN_V19 -to db_endereco[6]
 
 set_location_assignment PIN_T15 -to UART_RX
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to UART_RX
 set_location_assignment PIN_T18 -to UART_TX
 set_location_assignment PIN_AA2 -to leds[0]
 set_location_assignment PIN_AA1 -to leds[1]
@@ -155,6 +156,8 @@ set_location_assignment PIN_C1 -to sensor_db_estado[4]
 set_location_assignment PIN_C2 -to sensor_db_estado[5]
 set_location_assignment PIN_W19 -to sensor_db_estado[6]
 
+set_global_assignment -name VERILOG_FILE ../verilogs/controle_serial.v
+set_global_assignment -name VERILOG_FILE ../verilogs/rx_serial_8N1.v
 set_global_assignment -name VERILOG_FILE ../verilogs/uart_jogo_distancia.v
 set_global_assignment -name VERILOG_FILE ../verilogs/tx_serial_uc.v
 set_global_assignment -name VERILOG_FILE ../verilogs/tx_serial_8N1_fd.v
