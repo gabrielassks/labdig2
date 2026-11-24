@@ -12,6 +12,14 @@ Há dois jeitos de rodar:
 - **Simulação** (`--mock`): sem placa. Você joga pelo teclado ou mouse. Bom para testar em casa.
 - **FPGA**: com a DE0-CV ligada pelo conversor CP2102. É o modo da bancada.
 
+E três opções de controle, escolhidas no **`INICIAR_FPGA_WINDOWS.bat`** (detalhes em [Controle USB](#controle-usb-plano-b-do-controle-impresso)):
+
+| Opção | Controle | Placa | Quem decide o jogo |
+|---|---|---|---|
+| **1** | Controle impresso (nos GPIO da FPGA) | Sim | FPGA |
+| **2** | Joystick USB no PC | Sim (+ fio TXD → PIN_T15) | FPGA |
+| **3** | Joystick USB no PC | Não | PC (simulação) |
+
 ---
 
 ## Requisitos
@@ -46,12 +54,16 @@ py -3 servidor.py --mock
 
 1. Programe a placa no Quartus e ligue o CP2102: RXD do CP2102 no `UART_TX` (PIN_T18) e GND com GND.
 2. Descubra a porta COM: **Gerenciador de Dispositivos → Portas (COM e LPT) → "Silicon Labs CP210x … (COM3)"**.
-3. Dê dois cliques em **`INICIAR_FPGA_WINDOWS.bat`** e digite a porta (ex.: `COM3`).
+3. Dê dois cliques em **`INICIAR_FPGA_WINDOWS.bat`**. Ele pergunta:
+   - **qual controle**: `1` impresso, `2` USB via FPGA ou `3` USB só no PC (veja [Controle USB](#controle-usb-plano-b-do-controle-impresso));
+   - **a porta COM** (ex.: `COM3`). Na opção 3 ele não pede porta, porque não usa a placa.
 
 Ou, pelo terminal:
 
 ```bat
-py -3 servidor.py COM3
+py -3 servidor.py COM3                     :: opção 1 (controle impresso)
+py -3 servidor.py COM3 --controle usb      :: opção 2 (joystick USB, FPGA decide)
+py -3 servidor.py --mock --controle usb    :: opção 3 (joystick USB, sem placa)
 ```
 
 Se a porta não abrir, o servidor avisa e entra sozinho em simulação. Confira a porta e se nenhum outro programa (Tera Term, monitor serial) está usando ela.
@@ -143,6 +155,11 @@ Ao abrir **`INICIAR_FPGA_WINDOWS.bat`**, ele pergunta qual controle vai ser usad
 | **3** USB só no PC | Sem placa: o jogo roda em simulação e o joystick faz o papel do teclado. | `py -3 servidor.py --mock --controle usb` |
 
 Na opção 2, se a porta COM não abrir, o servidor cai sozinho em simulação e o joystick continua funcionando, como na opção 3.
+
+### Qual opção usar?
+
+- **Opção 2 (USB via FPGA)**: a escolha para a apresentação se o controle impresso falhar. O caminho é `joystick → PC → CP2102 → UART_RX → FPGA`. A FPGA continua sendo o cérebro, e o sensor HC-SR04 mede a distância de verdade. Exige a placa regravada com a versão desta branch e o fio TXD → PIN_T15.
+- **Opção 3 (USB só no PC)**: último recurso, se a placa ou a serial também der problema. O jogo roda inteiro no PC (`joystick → navegador → simulação`). A distância do sensor vem do painel de debug (tecla `D`), não do HC-SR04.
 
 ### Fiação extra da opção 2
 
