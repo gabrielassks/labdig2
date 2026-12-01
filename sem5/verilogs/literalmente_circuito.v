@@ -8,7 +8,7 @@ module literalmente_circuito (
     output       sensor_trigger,
     output       sensor_pronto,
     output       uart_perda_evento,
-    input        UART_RX, // Não será usado para lógica, mas mantido para conexão física
+    input        UART_RX, // Plano B: bytes do joystick USB (PC -> CP2102 TXD) viram apertos virtuais dos botões
     output       UART_TX,
     output [2:0] leds_rgb,
     output [6:0] db_estado,
@@ -16,7 +16,9 @@ module literalmente_circuito (
     output [6:0] db_gab,
     output [6:0] db_endereco,
     output [6:0] sensor_db_estado, // Segmentos do HEX5: estado decodificado da FSM HC-SR04
-    output [3:0] leds
+    output [3:0] leds,
+    output       led_sistema,   // LEDR4: acende com o botão de sistema apertado (debug)
+    output       led_iniciar    // LEDR5: acende com o botão iniciar apertado (debug)
 );
 
     wire jogada_feita_w, pulso_sistema_w, pulso_iniciar_w, modo_jogo_w, acertou_w, fim_w, limpa_w, registra_w, zera_rod_w, conta_rod_w, tx_partida_w;
@@ -44,12 +46,30 @@ module literalmente_circuito (
         end
     end
     
+    // Controle USB (plano B): cada byte no UART_RX segura o botão correspondente
+    // em nível baixo por ~60 ms. Combinado com AND nos botões físicos (ativos em
+    // nível baixo), então o controle impresso continua funcionando junto.
+    // Sem reset de propósito: o próprio 'R' serial aciona o reset da placa.
+    wire [3:0] virt_botoes_n;
+    wire       virt_sistema_n, virt_iniciar_n, virt_reset_n;
+
+    controle_serial CTRL_USB (
+        .clock(clock),
+        .reset(1'b0),
+        .UART_RX(UART_RX),
+        .virt_botoes_n(virt_botoes_n),
+        .virt_sistema_n(virt_sistema_n),
+        .virt_iniciar_n(virt_iniciar_n),
+        .virt_reset_n(virt_reset_n),
+        .db_ultimo_byte()
+    );
+
     datapath FD (
         .clock(clock), 
-        .reset(reset), 
-        .botoes_fisicos(botoes),
-        .botao_sistema(botao_sistema),
-        .botao_iniciar(botao_iniciar),
+        .reset(reset & virt_reset_n), 
+        .botoes_fisicos(botoes & virt_botoes_n),
+        .botao_sistema(botao_sistema & virt_sistema_n),
+        .botao_iniciar(botao_iniciar & virt_iniciar_n),
         .modo_jogo(modo_jogo_w),
         .limpaR(limpa_w), 
         .registraR(registra_w),
@@ -64,7 +84,9 @@ module literalmente_circuito (
         .db_rodada(s_rodada), 
         .db_gabarito(s_gab),
         .reset_limpo(reset_limpo),
-        .db_botoes(leds)
+        .db_botoes(leds),
+        .db_sistema(led_sistema),
+        .db_iniciar(led_iniciar)
     );
 
     control_unit UC (

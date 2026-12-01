@@ -1,4 +1,4 @@
-# LiteralMente 2.0 — Semana 4: como rodar
+# LiteralMente 2.0 — Semana 5: como rodar
 
 O software é um único programa Python (`servidor.py`). Ele serve o jogo e o dashboard no navegador e, quando há placa, lê a FPGA pela serial. Não precisa de internet.
 
@@ -11,6 +11,14 @@ Há dois jeitos de rodar:
 
 - **Simulação** (`--mock`): sem placa. Você joga pelo teclado ou mouse. Bom para testar em casa.
 - **FPGA**: com a DE0-CV ligada pelo conversor CP2102. É o modo da bancada.
+
+E três opções de controle, escolhidas no **`INICIAR_FPGA_WINDOWS.bat`** (detalhes em [Controle USB](#controle-usb-plano-b-do-controle-impresso)):
+
+| Opção | Controle | Placa | Quem decide o jogo |
+|---|---|---|---|
+| **1** | Controle impresso (nos GPIO da FPGA) | Sim | FPGA |
+| **2** | Joystick USB no PC | Sim (+ fio TXD → PIN_T15) | FPGA |
+| **3** | Joystick USB no PC | Não | PC (simulação) |
 
 ---
 
@@ -26,7 +34,7 @@ Há dois jeitos de rodar:
 
 ### 1. Instalar a dependência (uma vez)
 
-Abra o terminal (PowerShell ou Prompt) dentro da pasta `sem4` e rode:
+Abra o terminal (PowerShell ou Prompt) dentro da pasta `sem5` e rode:
 
 ```bat
 py -3 -m pip install -r requirements.txt
@@ -46,12 +54,16 @@ py -3 servidor.py --mock
 
 1. Programe a placa no Quartus e ligue o CP2102: RXD do CP2102 no `UART_TX` (PIN_T18) e GND com GND.
 2. Descubra a porta COM: **Gerenciador de Dispositivos → Portas (COM e LPT) → "Silicon Labs CP210x … (COM3)"**.
-3. Dê dois cliques em **`INICIAR_FPGA_WINDOWS.bat`** e digite a porta (ex.: `COM3`).
+3. Dê dois cliques em **`INICIAR_FPGA_WINDOWS.bat`**. Ele pergunta:
+   - **qual controle**: `1` impresso, `2` USB via FPGA ou `3` USB só no PC (veja [Controle USB](#controle-usb-plano-b-do-controle-impresso));
+   - **a porta COM** (ex.: `COM3`). Na opção 3 ele não pede porta, porque não usa a placa.
 
 Ou, pelo terminal:
 
 ```bat
-py -3 servidor.py COM3
+py -3 servidor.py COM3                     :: opção 1 (controle impresso)
+py -3 servidor.py COM3 --controle usb      :: opção 2 (joystick USB, FPGA decide)
+py -3 servidor.py --mock --controle usb    :: opção 3 (joystick USB, sem placa)
 ```
 
 Se a porta não abrir, o servidor avisa e entra sozinho em simulação. Confira a porta e se nenhum outro programa (Tera Term, monitor serial) está usando ela.
@@ -67,14 +79,14 @@ Dê dois cliques em **`ABRIR_DASHBOARD_WINDOWS.bat`**. Se o servidor já estiver
 ### 1. Instalar a dependência (uma vez)
 
 ```bash
-cd ~/labdig2/sem4
+cd ~/labdig2/sem5
 python3 -m pip install -r requirements.txt
 ```
 
 ### 2a. Rodar em simulação (sem placa)
 
 ```bash
-cd ~/labdig2/sem4
+cd ~/labdig2/sem5
 python3 servidor.py --mock
 ```
 
@@ -130,6 +142,55 @@ Com a FPGA conectada, o teclado não controla o jogo; só os botões da placa. O
 
 ---
 
+## Controle USB (plano B do controle impresso)
+
+Se o controle impresso falhar, dá para jogar com um joystick USB estilo SNES (ex.: Super N-SNES) ligado no **PC**. O navegador lê o controle (Gamepad API), então não precisa de driver nem de `usbipd`: plugue o joystick no **Windows** e use o Chrome ou o Edge.
+
+Ao abrir **`INICIAR_FPGA_WINDOWS.bat`**, ele pergunta qual controle vai ser usado:
+
+| Opção | O que acontece | Comando equivalente |
+|---|---|---|
+| **1** Controle impresso | Como sempre: os botões estão nos GPIO da FPGA. O joystick é ignorado. | `py -3 servidor.py COM3 --controle impresso` |
+| **2** USB via FPGA | Cada botão do joystick vira 1 byte que o servidor manda para o `UART_RX` da placa. A FPGA trata o byte como um aperto do botão físico, então continua decidindo tudo (gabarito, sensor e FSM). | `py -3 servidor.py COM3 --controle usb` |
+| **3** USB só no PC | Sem placa: o jogo roda em simulação e o joystick faz o papel do teclado. | `py -3 servidor.py --mock --controle usb` |
+
+Na opção 2, se a porta COM não abrir, o servidor cai sozinho em simulação e o joystick continua funcionando, como na opção 3.
+
+### Qual opção usar?
+
+- **Opção 2 (USB via FPGA)**: a escolha para a apresentação se o controle impresso falhar. O caminho é `joystick → PC → CP2102 → UART_RX → FPGA`. A FPGA continua sendo o cérebro, e o sensor HC-SR04 mede a distância de verdade. Exige a placa regravada com a versão desta branch e o fio TXD → PIN_T15.
+- **Opção 3 (USB só no PC)**: último recurso, se a placa ou a serial também der problema. O jogo roda inteiro no PC (`joystick → navegador → simulação`). A distância do sensor vem do painel de debug (tecla `D`), não do HC-SR04.
+
+### Fiação extra da opção 2
+
+Além do RXD→`UART_TX` (PIN_T18) e do GND, ligue o **TXD do CP2102 no `UART_RX` (PIN_T15)**. É o mesmo CP2102 e a mesma porta COM. O pino tem pull-up interno, então sem o fio o controle impresso funciona normalmente. Os dois podem até ser usados juntos.
+
+Antes, compile no Quartus e grave a placa de novo (módulos `rx_serial_8N1.v` e `controle_serial.v`).
+
+### Botões
+
+| Joystick | Botão da placa | Byte serial |
+|---|---|---|
+| Y / X / B / A | alternativas 1 / 2 / 3 / 4 (`botoes[0..3]`) | `1` `2` `3` `4` |
+| Select | botão de sistema (avança no logo, troca o modo, interrompe a partida) | `S` |
+| Start | botão iniciar (insere o cartucho) | `I` |
+| L + R juntos | reset (KEY0) | `R` |
+| D-pad ← → | troca o modo na tela de cartuchos (o mesmo que Select) | `S` |
+
+Na FPGA, cada byte segura a linha do botão em nível baixo por cerca de 60 ms (mais que os 20 ms do debouncer), então a placa vê um aperto normal.
+
+### Calibração (tecla `G`)
+
+Controles genéricos nem sempre numeram os botões na mesma ordem. Com o jogo aberto, aperte **`G`**:
+
+- o painel mostra o nome do controle e o índice de cada botão apertado;
+- **`C`** pede, em ordem, cada botão (alternativas 1–4, Select, Start, L, R) e salva o mapa neste navegador;
+- **`X`** volta ao mapa padrão e **`G`** fecha o painel.
+
+O Chrome só detecta o controle **depois do primeiro botão apertado** com a aba em foco. Até isso acontecer, aparece o aviso "Aperte qualquer botão do controle USB".
+
+---
+
 ## Partidas e dashboard
 
 - Cada partida vira um arquivo em `dados/partidas/AAAA-MM-DD_HH-MM-SS.json`, salvo ao fim do jogo (`F`) ou quando ela é interrompida (`R`, ou troca de modo no meio). Essa pasta não vai para o git.
@@ -169,7 +230,7 @@ http://localhost:8000/web/dashboard.html?aba=progresso
 Da raiz do repositório (`labdig2`):
 
 ```bash
-python3 -m unittest discover -s sem4/testes -v
+python3 -m unittest discover -s sem5/testes -v
 ```
 
 ---
@@ -183,4 +244,29 @@ python3 -m unittest discover -s sem4/testes -v
 | Selo "OFFLINE · LOCAL" no jogo | A página foi aberta como arquivo, sem servidor. Abra pelo endereço `localhost:8000`. |
 | Vídeo do Detetive Vocal sem som | O navegador bloqueia som automático até o primeiro clique ou tecla na página. |
 | FPGA não responde | Confira a porta COM, o GND em comum e se o Tera Term está fechado. Veja também `TESTE_SERIAL.md`. |
+| Botão iniciar (ou sistema) do controle impresso não faz nada | Olhe o **LEDR5** (iniciar) e o **LEDR4** (sistema): eles acendem enquanto o botão está apertado. Se **nunca acendem**, o fio não está no pino que o projeto espera: use o [localizador de pinos](#localizador-de-pinos-diagnostico_gpio). Se acendem e o jogo não reage, lembre que o iniciar só funciona na **tela escura** ("insira o cartucho"), logo depois do reset. |
 | Mudanças no código não aparecem | Recarregue com `Ctrl+F5`. |
+
+### Localizador de pinos (`diagnostico_gpio`)
+
+Projeto separado que mostra nos displays **em qual pino do header** cada botão está ligado. Abra `quartus/diagnostico_gpio.qpf` no Quartus, compile, grave e aperte um botão por vez:
+
+| Display | Mostra |
+|---|---|
+| HEX1 HEX0 | sinal `GPIO_1_Dnn` em 0 (ex.: `25`) |
+| HEX5 HEX4 | **pino físico** do JP2 (1 a 40) |
+| HEX3 HEX2 | sinal `GPIO_0_Dnn` em 0 (fio no header errado) |
+
+Se vários pinos estiverem em 0, aparece o de maior número e o LEDR1 (ou o LEDR3) acende. O echo do HC-SR04 deixa o `03` aparecendo quando nada está apertado.
+
+O que o `literalmente_circuito` espera:
+
+| Botão | Sinal | Pino do JP2 | Pino da FPGA |
+|---|---|---|---|
+| iniciar | GPIO_1_D5 | 6 | PIN_B13 |
+| sistema | GPIO_1_D7 | 8 | PIN_D13 |
+| alternativas 1–4 | GPIO_1_D29 / D31 / D33 / D35 | 34 / 36 / 38 / 40 | PIN_F12 / G15 / G12 / K16 |
+
+> ⚠️ Os pinos **PIN_E16** (GPIO_1_D25, pino 28) e **PIN_F15** (GPIO_1_D27, pino 32) estão **queimados** nesta DE0-CV. Por isso o iniciar e o sistema foram movidos para o PIN_B13 e o PIN_D13. Não use o 28 e o 32 para nada.
+
+Se o display mostrar outro número para o iniciar ou o sistema, mude o fio ou troque o `PIN_` correspondente no `literalmente_circuito.qsf` (tabela de pinos em `DE0-CV-pintable.pdf`, na raiz do repositório). Atenção: `GPIO_1_D5` **não** é o pino 5 do conector.

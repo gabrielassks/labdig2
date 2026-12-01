@@ -71,14 +71,27 @@ set_location_assignment PIN_U13 -to reset
 # ------------------------------------------------------------------------------
 # ENTRADAS: BOTÃ•ES FÃSICOS DE ARCADE (Conectados no header GPIO_1)
 # ------------------------------------------------------------------------------
-set_location_assignment PIN_E16 -to botao_iniciar
+# PIN_E16 (GPIO_1_D25) e PIN_F15 (GPIO_1_D27) estao QUEIMADOS nesta placa: nao usar.
+# botao_iniciar -> GPIO_1_D5 (pino 6 do JP2)
+set_location_assignment PIN_B13 -to botao_iniciar
 
-set_location_assignment PIN_F15 -to botao_sistema
+# botao_sistema -> GPIO_1_D7 (pino 8 do JP2)
+set_location_assignment PIN_D13 -to botao_sistema
 
 set_location_assignment PIN_F12 -to botoes[0]
 set_location_assignment PIN_G15 -to botoes[1]
 set_location_assignment PIN_G12 -to botoes[2]
 set_location_assignment PIN_K16 -to botoes[3]
+
+# Pull-up interno nos botoes: o botao liga o pino ao GND (ativo em nivel baixo).
+# Sem pull-up, com o botao solto o pino fica flutuando e pode ser lido como
+# "apertado o tempo todo" (o detector de borda nunca ve o aperto).
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to botao_iniciar
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to botao_sistema
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to botoes[0]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to botoes[1]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to botoes[2]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to botoes[3]
 
 # ------------------------------------------------------------------------------
 # SAÃDAS: MÃ“DULO LED RGB KY-009 (Conectados no header GPIO_1)
@@ -131,11 +144,14 @@ set_location_assignment PIN_V18 -to db_endereco[5]
 set_location_assignment PIN_V19 -to db_endereco[6]
 
 set_location_assignment PIN_T15 -to UART_RX
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to UART_RX
 set_location_assignment PIN_T18 -to UART_TX
 set_location_assignment PIN_AA2 -to leds[0]
 set_location_assignment PIN_AA1 -to leds[1]
 set_location_assignment PIN_W2 -to leds[2]
 set_location_assignment PIN_Y3 -to leds[3]
+set_location_assignment PIN_N2 -to led_sistema
+set_location_assignment PIN_N1 -to led_iniciar
 set_location_assignment PIN_B12 -to sensor_echo
 set_location_assignment PIN_A12 -to sensor_trigger
 set_location_assignment PIN_L2 -to sensor_pronto
@@ -155,6 +171,8 @@ set_location_assignment PIN_C1 -to sensor_db_estado[4]
 set_location_assignment PIN_C2 -to sensor_db_estado[5]
 set_location_assignment PIN_W19 -to sensor_db_estado[6]
 
+set_global_assignment -name VERILOG_FILE ../verilogs/controle_serial.v
+set_global_assignment -name VERILOG_FILE ../verilogs/rx_serial_8N1.v
 set_global_assignment -name VERILOG_FILE ../verilogs/uart_jogo_distancia.v
 set_global_assignment -name VERILOG_FILE ../verilogs/tx_serial_uc.v
 set_global_assignment -name VERILOG_FILE ../verilogs/tx_serial_8N1_fd.v

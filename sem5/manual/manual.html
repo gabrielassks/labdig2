@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>LiteralMente 2.0 — Manual do Usuário</title>
+<style>
+@font-face { font-family: 'Pixelify'; src: url('../web/fonts/PixelifySans.ttf'); }
+@font-face { font-family: 'Silk'; src: url('../web/fonts/Silkscreen-Regular.ttf'); }
+@font-face { font-family: 'Silk'; src: url('../web/fonts/Silkscreen-Bold.ttf'); font-weight: 700; }
+
+:root {
+  --ink: #2B2140; --ink-2: #4A3F6B;
+  --paper: #FFF6E5; --paper-2: #F3E0C2;
+  --lilac: #C9B8E8; --lilac-2: #A595D1;
+  --sky: #A8D8EA; --mint: #B5E2C4; --mint-2: #6FB98F;
+  --butter: #FFE08A; --peach: #FFC9A3; --rose: #F6B5C6;
+  --red: #F08A8A; --green: #8FD19E; --yellow: #F7D774; --blue: #8FB8F0;
+  --px: 3px;
+}
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--lilac); }
+body {
+  font-family: 'Pixelify', sans-serif; color: var(--ink);
+  font-size: 11.5pt; line-height: 1.4;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.page {
+  width: 210mm; height: 297mm; position: relative; overflow: hidden;
+  page-break-after: always; break-after: page;
+  background-color: var(--lilac);
+  background-image: var(--tile);
+  background-size: 24px 24px;
+  image-rendering: pixelated;
+  padding: 15mm 14mm 18mm;
+  display: flex; flex-direction: column; gap: 4mm;
+}
+.page:last-child { page-break-after: auto; break-after: auto; }
+
+/* ---------- molduras pixel (igual ao jogo) ---------- */
+.win {
+  background: var(--paper);
+  border: var(--px) solid var(--paper);
+  box-shadow:
+    0 0 0 var(--px) var(--ink-2),
+    0 0 0 calc(var(--px)*2) var(--paper),
+    0 0 0 calc(var(--px)*3) var(--ink),
+    calc(var(--px)*2) calc(var(--px)*3) 0 calc(var(--px)*3) var(--ink);
+  margin: calc(var(--px)*3);
+  padding: 3.5mm 5mm;
+}
+.box {
+  background: var(--paper);
+  box-shadow: 0 0 0 var(--px) var(--ink), var(--px) calc(var(--px)*2) 0 var(--px) var(--ink);
+  margin: var(--px);
+  padding: 3mm 4mm;
+}
+.box--paper2 { background: var(--paper-2); }
+.box--mint { background: var(--mint); }
+.box--butter { background: var(--butter); }
+.box--rose { background: var(--rose); }
+.box--sky { background: var(--sky); }
+
+.rotulo { font-family: 'Silk', monospace; text-transform: uppercase; letter-spacing: .12em; }
+b, strong { font-weight: 700; }
+
+/* ---------- topo de capítulo (HUD) ---------- */
+.hud { display: flex; align-items: stretch; gap: 4mm; }
+.hud .fase { display: flex; align-items: center; gap: 3mm; padding: 2mm 4mm; font-size: 10pt; }
+.diamantes { display: inline-flex; gap: 4px; }
+.diamantes i { width: 9px; height: 9px; background: var(--ink-2); transform: rotate(45deg); display: inline-block; }
+.diamantes i.feito { background: var(--mint-2); }
+.diamantes i.atual { background: var(--butter); outline: 2px solid var(--ink); }
+.hud .titulo-cap { flex: 1; display: flex; align-items: center; padding: 2mm 5mm; font-size: 15pt; font-weight: 700; }
+
+h2.sec { font-family: 'Silk', monospace; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; font-size: 12pt; margin-bottom: 2mm; }
+p + p { margin-top: 2mm; }
+
+/* ---------- diálogo do Lumi ---------- */
+.dialogo { display: flex; gap: 4mm; align-items: flex-start; }
+.retrato { flex: none; width: 58px; height: 58px; background: var(--lilac);
+  box-shadow: 0 0 0 var(--px) var(--ink-2); display: grid; place-items: center; margin: var(--px); }
+.dialogo .fala { flex: 1; }
+.dialogo .fala::after { content: '▼'; display: block; text-align: right; font-size: 8pt; margin-top: 1mm; }
+
+/* ---------- teclas ---------- */
+.tecla { display: inline-flex; align-items: center; justify-content: center;
+  min-width: 22px; height: 22px; padding: 0 6px; font-family: 'Silk', monospace; font-weight: 700; font-size: 9pt;
+  border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); vertical-align: 1px; margin: 0 1px 3px;
+  background: var(--paper); line-height: 1; }
+.t1 { background: var(--red); } .t2 { background: var(--green); } .t3 { background: var(--yellow); } .t4 { background: var(--blue); }
+.tecla.big { min-width: 40px; height: 40px; font-size: 14pt; box-shadow: 0 5px 0 var(--ink); border-width: 3px; }
+.tecla.modo { background: var(--paper-2); }
+.tecla.ini { background: var(--mint); }
+.tecla.rst { background: var(--rose); }
+
+/* ---------- imagens ---------- */
+.shot { display: block; width: 100%; height: auto; image-rendering: auto; }
+.frame { padding: 0; line-height: 0; background: var(--ink); }
+.cap { font-size: 10pt; color: var(--ink-2); margin-top: 1.5mm; }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4mm; }
+.row { display: flex; gap: 5mm; align-items: flex-start; }
+
+/* ---------- passos ---------- */
+.passo { display: flex; gap: 4mm; align-items: flex-start; }
+.passo .n { flex: none; width: 34px; height: 34px; display: grid; place-items: center;
+  font-family: 'Silk'; font-weight: 700; font-size: 14pt; background: var(--butter);
+  box-shadow: 0 0 0 var(--px) var(--ink); margin: var(--px); }
+.passo + .passo { margin-top: 2mm; }
+
+/* ---------- tabelas ---------- */
+table { width: 100%; border-collapse: collapse; font-size: 11pt; }
+th { font-family: 'Silk'; text-transform: uppercase; letter-spacing: .08em; font-size: 8.5pt; text-align: left;
+  background: var(--ink); color: var(--paper); padding: 2mm 3mm; }
+td { padding: 1.5mm 3mm; border-bottom: 2px solid var(--paper-2); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+
+.chip { display: inline-block; padding: 0 6px; font-family: 'Silk'; font-weight: 700; font-size: 9pt; border: 2px solid var(--ink); }
+
+/* ---------- rodapé ---------- */
+.rodape { position: absolute; left: 14mm; right: 14mm; bottom: 7mm; display: flex; justify-content: space-between; align-items: center;
+  font-family: 'Silk'; font-size: 8pt; letter-spacing: .14em; text-transform: uppercase; color: var(--ink); }
+.rodape .pg { background: var(--paper); box-shadow: 0 0 0 var(--px) var(--ink); padding: 1mm 3mm; font-weight: 700; }
+
+/* ---------- capa ---------- */
+.capa { padding: 0; background: none; gap: 0; }
+.capa .ceu { position: absolute; inset: 0; }
+.capa .faixa { position: absolute; left: 0; right: 0; }
+.capa .estrela { position: absolute; color: var(--paper); font-family: 'Silk'; font-size: 14pt; }
+.capa .placa { position: absolute; left: 12mm; right: 12mm; top: 40mm; padding: 7mm 6mm; }
+.capa .logo-row { display: flex; align-items: center; justify-content: center; gap: 6mm; }
+.capa .logo { font-family: 'Silk'; font-weight: 700; font-size: 31pt; letter-spacing: .12em; text-shadow: 4px 4px 0 var(--peach); line-height: 1.05; }
+.capa .sub { font-size: 15pt; margin-top: 1mm; }
+.capa .selo-manual { position: absolute; left: 0; right: 0; top: 122mm; display: flex; justify-content: center; align-items: center; gap: 5mm; }
+.capa .seta { color: var(--butter); font-size: 16pt; text-shadow: 2px 2px 0 var(--ink); }
+.capa .time-capa { position: absolute; left: 0; right: 0; top: 178mm; display: flex; justify-content: center; gap: 22mm; z-index: 2; }
+.capa .time-capa img { width: 96px; height: 144px; image-rendering: pixelated; }
+.capa .manual { display: inline-block; padding: 2.5mm 7mm; font-family: 'Silk'; font-weight: 700; font-size: 13pt; letter-spacing: .18em; background: var(--butter); box-shadow: 0 0 0 var(--px) var(--ink), var(--px) calc(var(--px)*2) 0 var(--px) var(--ink); }
+.capa .aperte { position: absolute; left: 0; right: 0; top: 168mm; text-align: center; font-family: 'Silk'; font-weight: 700; font-size: 13pt; letter-spacing: .14em; color: var(--paper); text-shadow: 2px 2px 0 var(--ink); }
+.capa svg.montanhas { position: absolute; left: 0; bottom: 0; width: 100%; height: 115mm; }
+.capa .creditos { position: absolute; left: 0; right: 0; bottom: 9mm; text-align: center; font-family: 'Silk'; font-size: 8.5pt; letter-spacing: .14em; color: var(--paper); text-transform: uppercase; }
+
+/* ---------- anotações ---------- */
+.anotada { position: relative; }
+.pin { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; display: grid; place-items: center;
+  font-family: 'Silk'; font-weight: 700; font-size: 11pt; background: var(--butter); color: var(--ink);
+  box-shadow: 0 0 0 3px var(--ink), 3px 4px 0 3px var(--ink); }
+.legenda { display: grid; grid-template-columns: 1fr 1fr; gap: 2mm 6mm; font-size: 11pt; }
+.legenda div { display: flex; gap: 3mm; align-items: flex-start; }
+.legenda .pin { position: static; margin: 3px; flex: none; width: 22px; height: 22px; font-size: 9pt; }
+
+/* ---------- régua de distância ---------- */
+.regua { display: flex; height: 26mm; align-items: stretch; margin-top: 2mm; }
+.regua .sensor { width: 26mm; display: grid; place-items: center; background: var(--paper); box-shadow: 0 0 0 var(--px) var(--ink); margin: var(--px); }
+.regua .zona { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+  box-shadow: 0 0 0 var(--px) var(--ink); margin: var(--px); padding: 1mm; }
+.regua .zona .x { font-family: 'Silk'; font-weight: 700; font-size: 17pt; line-height: 1.1; }
+.regua .zona .cm { font-family: 'Silk'; font-size: 8.5pt; letter-spacing: .1em; }
+.medidor { display: flex; gap: 3px; }
+.medidor i { width: 14px; height: 18px; background: var(--ink-2); border: 2px solid var(--ink); display: inline-block; }
+.medidor i.on { background: var(--mint-2); }
+.medidor i.marca { box-shadow: 3px 0 0 var(--butter); }
+
+.cartas { display: flex; justify-content: center; gap: 6mm; margin: 4mm 0 5mm; }
+.carta { width: 38mm; background: var(--paper); box-shadow: 0 0 0 3px var(--ink-2), 0 0 0 6px var(--paper), 0 0 0 9px var(--ink); margin: 9px; padding: 3mm; }
+.carta .arte { position: relative; height: 44mm; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 3mm;
+  box-shadow: 0 0 0 3px var(--ink); background-image: repeating-linear-gradient(135deg, transparent 0 10px, rgba(255,255,255,.18) 10px 14px); }
+.carta .arte img { width: 72px; height: 108px; image-rendering: pixelated; }
+.carta .tag { position: absolute; left: 2mm; top: 2mm; background: var(--ink); color: var(--paper); font-family: 'Silk'; font-weight: 700; font-size: 9pt; padding: 0 5px; }
+.carta .nome { font-family: 'Silk'; font-weight: 700; font-size: 12pt; letter-spacing: .08em; margin-top: 3mm; text-shadow: 2px 2px 0 var(--peach); }
+.sumario a { color: inherit; text-decoration: none; }
+.sumario li { list-style: none; display: flex; align-items: baseline; gap: 3mm; padding: 2.2mm 0; border-bottom: 2px dashed var(--paper-2); font-size: 13pt; }
+.sumario li:last-child { border-bottom: 0; }
+.sumario .num { font-family: 'Silk'; font-weight: 700; font-size: 11pt; width: 15mm; }
+.sumario .pg { margin-left: auto; font-family: 'Silk'; font-weight: 700; }
+.sumario .quem { font-size: 9.5pt; font-family: 'Silk'; letter-spacing: .08em; padding: 0 5px; border: 2px solid var(--ink); }
+
+.dica { display: flex; gap: 3mm; align-items: flex-start; }
+.dica .ico { flex: none; }
+ul.lista { padding-left: 0; }
+ul.lista li { list-style: none; padding-left: 7mm; position: relative; }
+ul.lista li + li { margin-top: 1.5mm; }
+ul.lista li::before { content: ''; position: absolute; left: 1mm; top: 2.2mm; width: 7px; height: 7px; background: var(--ink); transform: rotate(45deg); }
+.small { font-size: 10.5pt; }
+code { font-family: 'Silk', monospace; font-size: 9pt; background: var(--paper-2); padding: 0 4px; }
+</style>
+</head>
+<body>
+
+<!-- ================= CAPA ================= -->
+<section class="page capa">
+  <div class="ceu">
+    <div class="faixa" style="top:0;height:110mm;background:var(--lilac-2)"></div>
+    <div class="faixa" style="top:110mm;height:45mm;background:var(--lilac)"></div>
+    <div class="faixa" style="top:155mm;height:32mm;background:var(--rose)"></div>
+    <div class="faixa" style="top:187mm;bottom:0;background:var(--peach)"></div>
+    <span class="estrela" style="left:18mm;top:20mm">+</span>
+    <span class="estrela" style="left:70mm;top:12mm">+</span>
+    <span class="estrela" style="left:120mm;top:28mm">+</span>
+    <span class="estrela" style="left:180mm;top:16mm">+</span>
+    <span class="estrela" style="left:160mm;top:40mm">+</span>
+    <i data-sprite="nuvem" data-escala="7" style="position:absolute;left:142mm;top:132mm"></i>
+    <i data-sprite="nuvem" data-escala="5" style="position:absolute;left:14mm;top:118mm"></i>
+  </div>
+  <div class="placa win">
+    <div class="logo-row">
+      <i data-sprite="lumi" data-escala="6"></i>
+      <div style="text-align:left">
+        <div class="logo">LITERALMENTE</div>
+        <div class="sub">Treinamento de Compreensão</div>
+      </div>
+    </div>
+  </div>
+  <div class="selo-manual"><span class="seta">▶</span><span class="manual">MANUAL DO USUÁRIO</span><span class="seta">◀</span></div>
+  <div class="time-capa">
+    <img src="img/boneco_daniel.png" alt="Daniel"><img src="img/boneco_gabriela.png" alt="Gabriela"><img src="img/boneco_ana.png" alt="Ana">
+  </div>
+  <svg class="montanhas" viewBox="0 0 210 115" preserveAspectRatio="none" shape-rendering="crispEdges">
+    <path fill="#A595D1" d="M0 40 L10 36 L18 30 L26 34 L34 22 L42 28 L50 18 L58 26 L66 30 L74 20 L82 14 L90 24 L98 30 L106 22 L114 16 L122 26 L130 32 L138 20 L146 12 L154 22 L162 28 L170 18 L178 24 L186 16 L194 26 L202 22 L210 28 L210 115 L0 115Z"/>
+    <path fill="#4A3F6B" d="M0 66 L8 58 L16 52 L24 60 L32 50 L40 56 L48 64 L56 54 L64 46 L72 56 L80 62 L88 52 L96 58 L104 66 L112 56 L120 48 L128 58 L136 64 L144 54 L152 60 L160 50 L168 44 L176 56 L184 62 L192 52 L200 58 L210 50 L210 115 L0 115Z"/>
+    <path fill="#2B2140" d="M0 92 L12 86 L24 90 L36 82 L48 88 L60 84 L72 90 L84 86 L96 80 L108 88 L120 84 L132 90 L144 82 L156 88 L168 84 L180 90 L192 86 L210 88 L210 115 L0 115Z"/>
+  </svg>
+  <div class="creditos">LiteralMente 2.0 · PCS3645 Laboratório Digital II · 2026</div>
+</section>
+
+<!-- ================= SUMÁRIO ================= -->
+<section class="page">
+  <div class="hud">
+    <div class="box fase rotulo">MAPA</div>
+    <div class="box titulo-cap rotulo">Escolha sua fase</div>
+  </div>
+
+  <div class="win dialogo">
+    <div class="retrato"><i data-sprite="lumi" data-escala="3"></i></div>
+    <div class="fala">Oi! Eu sou o <b>Lumi</b>, uma lâmpada que adora ideias. Vou te acompanhar neste manual e também dentro do jogo. Este manual tem partes para <b>quem joga</b> e partes para <b>quem acompanha</b> (professor, terapeuta ou familiar). Cada página mostra para quem ela é.</div>
+  </div>
+
+  <div class="win sumario">
+    <ul>
+      <li><span class="num">01</span> O que é o LiteralMente <span class="quem" style="background:var(--butter)">TODOS</span><span class="pg">03</span></li>
+      <li><span class="num">02</span> Conheça o equipamento <span class="quem" style="background:var(--butter)">TODOS</span><span class="pg">04</span></li>
+      <li><span class="num">03</span> Preparando a sessão <span class="quem" style="background:var(--sky)">MEDIADOR</span><span class="pg">05</span></li>
+      <li><span class="num">04</span> Começando a jogar <span class="quem" style="background:var(--mint)">JOGADOR</span><span class="pg">06</span></li>
+      <li><span class="num">05</span> Os dois cartuchos <span class="quem" style="background:var(--mint)">JOGADOR</span><span class="pg">07</span></li>
+      <li><span class="num">06</span> A tela de pergunta <span class="quem" style="background:var(--mint)">JOGADOR</span><span class="pg">08</span></li>
+      <li><span class="num">07</span> O sensor de certeza <span class="quem" style="background:var(--mint)">JOGADOR</span><span class="pg">09</span></li>
+      <li><span class="num">08</span> Acertou ou quase? <span class="quem" style="background:var(--mint)">JOGADOR</span><span class="pg">10</span></li>
+      <li><span class="num">09</span> Fim de jogo e níveis <span class="quem" style="background:var(--butter)">TODOS</span><span class="pg">11</span></li>
+      <li><span class="num">10</span> Diário de Aventura <span class="quem" style="background:var(--sky)">MEDIADOR</span><span class="pg">12</span></li>
+      <li><span class="num">11</span> Outros jeitos de jogar <span class="quem" style="background:var(--sky)">MEDIADOR</span><span class="pg">14</span></li>
+      <li><span class="num">12</span> Dúvidas e cuidados <span class="quem" style="background:var(--butter)">TODOS</span><span class="pg">15</span></li>
+    </ul>
+  </div>
+
+  <div class="grid3">
+    <div class="box box--mint small"><b class="rotulo" style="font-size:9pt">Jogador</b><br>Quem responde às perguntas usando o controle.</div>
+    <div class="box box--sky small"><b class="rotulo" style="font-size:9pt">Mediador</b><br>Quem liga o jogo, acompanha e conversa sobre as respostas.</div>
+    <div class="box box--butter small"><b class="rotulo" style="font-size:9pt">Todos</b><br>Leitura boa para os dois, de preferência juntos.</div>
+  </div>
+  <div class="rodape"><span>LiteralMente 2.0 · Manual</span><span class="pg">02</span></div>
+</section>
+
+<!-- ================= 01 O QUE É ================= -->
+<section class="page">
+  <div class="hud">
+    <div class="box fase rotulo">FASE <span class="diamantes"><i class="atual"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span> 01</div>
+    <div class="box titulo-cap rotulo">O que é o LiteralMente</div>
+  </div>
+
+  <div class="win">
+    <h2 class="sec">Para que serve</h2>
+    <p>Nem tudo o que as pessoas dizem quer dizer <b>exatamente</b> o que as palavras falam. Quando alguém diz <i>“Nossa, que frio aqui, né?”</i>, muitas vezes está pedindo para fechar a janela. Isso é uma <b>indireta</b>.</p>
+    <p>O <b>LiteralMente</b> é um jogo para treinar esse tipo de compreensão: entender <b>indiretas</b>, <b>expressões</b> como “quebrar o galho” e a <b>entonação</b> da voz, que muda o sentido de uma frase. Ele foi pensado com carinho para pessoas no <b>espectro autista (TEA)</b> e para qualquer pessoa que queira praticar.</p>
+  </div>
+
+  <div class="grid3">
+    <div class="box" style="text-align:center"><i data-sprite="cartucho_foto" data-escala="4"></i><p class="rotulo" style="font-size:9pt;margin-top:2mm"><b>Indiretas</b></p><p class="small">Entender o que a pessoa quis dizer de verdade.</p></div>
+    <div class="box" style="text-align:center"><i data-sprite="cartucho_voz" data-escala="4"></i><p class="rotulo" style="font-size:9pt;margin-top:2mm"><b>Entonação</b></p><p class="small">Perceber como a voz muda o sentido.</p></div>
+    <div class="box" style="text-align:center"><i data-sprite="sensor" data-escala="4"></i><p class="rotulo" style="font-size:9pt;margin-top:2mm"><b>Certeza</b></p><p class="small">Mostrar o quanto você tem certeza da resposta.</p></div>
+  </div>
+
+  <div class="win">
+    <h2 class="sec">Como funciona, em 4 frases</h2>
+    <div class="passo"><span class="n">1</span><p>Você escolhe um <b>cartucho</b> (um modo de jogo). Cada cartucho tem <b>7 fases</b>.</p></div>
+    <div class="passo"><span class="n">2</span><p>Em cada fase aparece uma <b>imagem</b> ou um <b>vídeo</b> e uma pergunta com <b>4 respostas</b>.</p></div>
+    <div class="passo"><span class="n">3</span><p>Você responde apertando o botão colorido <span class="tecla t1">1</span><span class="tecla t2">2</span><span class="tecla t3">3</span><span class="tecla t4">4</span>. Quanto <b>mais perto do sensor</b>, mais certeza você mostra.</p></div>
+    <div class="passo"><span class="n">4</span><p>Acertos dão <b>XP</b> (pontos). No fim, você ganha um <b>nível</b> e um relatório da partida.</p></div>
+  </div>
+
+  <div class="box box--mint dica"><i class="ico" data-sprite="coracao" data-escala="3"></i><p class="small">Aqui ninguém “perde”. Quando a resposta não é a esperada, o jogo diz <b>“Quase! Vamos tentar a próxima”</b> e segue em frente, sem sons altos nem cores fortes.</p></div>
+  <div class="rodape"><span>01 · O que é o LiteralMente</span><span class="pg">03</span></div>
+</section>
+
+<!-- ================= 02 EQUIPAMENTO ================= -->
+<section class="page">
+  <div class="hud">
+    <div class="box fase rotulo">FASE <span class="diamantes"><i class="feito"></i><i class="atual"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span> 02</div>
+    <div class="box titulo-cap rotulo">Conheça o equipamento</div>
+  </div>
+
+  <div class="win dialogo">
+    <div class="retrato"><i data-sprite="lumi" data-escala="3"></i></div>
+    <div class="fala">O LiteralMente parece um videogame antigo: tem um <b>console</b>, um <b>controle</b>, um <b>sensor</b> e uma <b>tela</b>. Vamos ver cada parte!</div>
+  </div>
+
+  <div class="grid2">
+    <div class="win">
+      <h2 class="sec">Console</h2>
+      <p class="small">É o “cérebro” do jogo: uma placa eletrônica (FPGA) que confere se a resposta está certa e lê o sensor. Fica ligada ao computador por um cabo USB.</p>
+    </div>
+    <div class="win">
+      <h2 class="sec">Tela</h2>
+      <p class="small">Um computador ou TV mostra o jogo no navegador. O mediador também usa o computador para ver o <b>Diário de Aventura</b> (página 12).</p>
+    </div>
+  </div>
+
+  <div class="win">
+    <h2 class="sec">Controle</h2>
+    <table>
+      <tr><th style="width:38%">Botão</th><th>Para que serve</th></tr>
+      <tr><td><span class="tecla big t1">1</span><span class="tecla big t2">2</span><span class="tecla big t3">3</span><span class="tecla big t4">4</span></td><td>Escolhem a resposta. A cor de cada botão é a mesma cor do número na tela: <b>vermelho 1</b>, <b>verde 2</b>, <b>amarelo 3</b> e <b>azul 4</b>. Também servem para avançar.</td></tr>
+      <tr><td><span class="tecla big modo" style="min-width:80px">MODO</span></td><td>Troca de cartucho na tela de escolha. Durante uma pergunta, <b>interrompe a partida</b> e volta ao começo.</td></tr>
+      <tr><td><span class="tecla big ini" style="min-width:96px">INICIAR</span></td><td>“Insere o cartucho”: liga o jogo quando a tela está escura.</td></tr>
+      <tr><td><span class="tecla big rst" style="min-width:80px">RESET</span></td><td>Recomeça tudo do zero (fica no console, botão <b>KEY0</b>). Use só se o jogo travar.</td></tr>
+    </table>
+  </div>
+
+  <div class="win row">
+    <div style="flex:none;text-align:center;padding-top:2mm"><i data-sprite="sensor" data-escala="6"></i></div>
+    <div>
+      <h2 class="sec">Sensor de distância</h2>
+      <p class="small">Parece dois “olhinhos”. Ele mede, por ultrassom, a que distância você está na hora de responder. Ficar <b>perto</b> quer dizer “tenho certeza!”; ficar <b>longe</b> quer dizer “não tenho muita certeza”. Veja como isso vale pontos na página 9.</p>
+    </div>
+  </div>
+  <div class="rodape"><span>02 · Conheça o equipamento</span><span class="pg">04</span></div>
+</section>
+
+<!-- ================= 03 PREPARANDO ================= -->
+<section class="page">
+  <div class="hud">
+    <div class="box fase rotulo" style="background:var(--sky)">MEDIADOR</div>
+    <div class="box titulo-cap rotulo">03 · Preparando a sessão</div>
+  </div>
+
+  <div class="win">
+    <p>Esta parte é para quem vai <b>montar e ligar</b> o jogo. Só precisa ser feita uma vez por sessão e leva poucos minutos.</p>
+  </div>
+
+  <div class="win">
+    <h2 class="sec">Checklist antes de ligar</h2>
+    <ul class="lista">
+      <li>Computador com <b>Windows</b>, <b>Python 3.10+</b> e navegador <b>Chrome</b> ou <b>Edge</b>.</li>
+      <li>Na primeira vez, instale o necessário: abra o terminal na pasta <code>sem5</code> e rode <code>py -3 -m pip install -r requirements.txt</code>.</li>
+      <li>Console (placa DE0-CV) <b>já gravado</b> com o jogo e ligado.</li>
+      <li>Cabo conversor USB-serial (CP2102) entre o console e o computador.</li>
+      <li>Sensor livre, sem objetos na frente, e uma área de até <b>1 metro</b> diante dele.</li>
+    </ul>
+  </div>
+
+  <div class="win">
+    <h2 class="sec">Ligando o jogo</h2>
+    <div class="passo"><span class="n">1</span><p>Descubra a porta do cabo: <b>Gerenciador de Dispositivos → Portas (COM e LPT)</b>. Procure “Silicon Labs CP210x (COM3)”. Anote o número (ex.: <b>COM3</b>).</p></div>
+    <div class="passo"><span class="n">2</span><p>Na pasta <code>sem5</code>, dê dois cliques em <b>INICIAR_FPGA_WINDOWS.bat</b>.</p></div>
+    <div class="passo"><span class="n">3</span><p>Ele pergunta qual controle usar. Digite <b>1</b> para o controle do console (o normal). As outras opções estão na página 14.</p></div>
+    <div class="passo"><span class="n">4</span><p>Digite a porta anotada (ex.: <b>COM3</b>) e aperte Enter. O jogo abre sozinho no navegador.</p></div>
+    <div class="passo"><span class="n">5</span><p>Deixe o navegador em <b>tela cheia</b> (tecla <span class="tecla">F11</span>) e entregue o controle ao jogador.</p></div>
+  </div>
+
+  <div class="grid2">
+    <div class="box box--butter small"><b class="rotulo" style="font-size:9pt">Sem console?</b><br>Dê dois cliques em <b>INICIAR_SIMULACAO_WINDOWS.bat</b>. O jogo abre em <b>simulação</b> e é jogado pelo teclado ou mouse (página 14).</div>
+    <div class="box box--sky small"><b class="rotulo" style="font-size:9pt">Endereços</b><br>Jogo: <code>localhost:8000/web/index.html</code><br>Diário: <code>localhost:8000/web/dashboard.html</code></div>
+  </div>
+  <div class="box box--mint small dica"><i class="ico" data-sprite="check" data-escala="3"></i><p>Tudo certo quando o canto superior direito da tela mostra <b>FPGA ONLINE</b>. Se aparecer <b>SIMULAÇÃO</b>, o computador não achou o console: confira a porta e o cabo.</p></div>
+  <div class="rodape"><span>03 · Preparando a sessão</span><span class="pg">05</span></div>
+</section>
+
+<!-- ================= 04 COMEÇANDO ================= -->
+<section class="page">
+  <div class="hud">
+    <div class="box fase rotulo">FASE <span class="diamantes"><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="atual"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span> 04</div>
+    <div class="box titulo-cap rotulo">Começando a jogar</div>
+  </div>
+
+  <div class="win">
+    <div class="row">
+      <div style="flex:1.15"><div class="box frame"><img class="shot" src="img/insira.png" alt="Tela escura: insira o cartucho"></div></div>
+      <div style="flex:1">
+        <div class="passo"><span class="n">1</span><div><b>Insira o cartucho</b><p class="small">A tela começa escura. Aperte <span class="tecla ini">INICIAR</span> para ligar o jogo.</p></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="win">
+    <div class="row">
+      <div style="flex:1.15"><div class="box frame"><img class="shot" src="img/titulo.png" alt="Tela de título com o Lumi"></div></div>
+      <div style="flex:1">
+        <div class="passo"><span class="n">2</span><div><b>Tela de título</b><p class="small">O Lumi aparece! Aperte <b>qualquer botão</b> para continuar.</p></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="win">
+    <div class="row">
+      <div style="flex:1.15"><div class="box frame"><img class="shot" src="img/modo.png" alt="Escolha seu cartucho"></div></div>
+      <div style="flex:1">
+        <div class="passo"><span class="n">3</span><div><b>Escolha seu cartucho</b><p class="small">Aperte <span class="tecla modo">MODO</span> para trocar entre os dois cartuchos. O escolhido fica com a moldura amarela e a palavra <b>SELECIONADO</b>.</p><p class="small">Quando quiser começar, aperte <span class="tecla t1">1</span><span class="tecla t2">2</span><span class="tecla t3">3</span><span class="tecla t4">4</span>.</p></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="rodape"><span>04 · Começando a jogar</span><span class="pg">06</span></div>
+</section>
+
+<!-- ================= 05 CARTUCHOS ================= -->
+<section class="page">
+  <div class="hud">
+    <div class="box fase rotulo">FASE <span class="diamantes"><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="atual"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span> 05</div>
+    <div class="box titulo-cap rotulo">Os dois cartuchos</div>
+  </div>
+
+  <div class="win">
+    <div class="row" style="align-items:center">
+      <i data-sprite="cartucho_foto" data-escala="5"></i>
+      <div><h2 class="sec" style="margin:0">Decifrador de Indiretas</h2><p class="small"><span class="chip" style="background:var(--butter)">7 FASES · IMAGENS</span></p></div>
+    </div>
+    <div class="row" style="margin-top:3mm">
+      <div style="flex:1.1"><div class="box frame"><img class="shot" src="img/pergunta.png" alt="Fase do Decifrador de Indiretas"></div></div>
+      <div style="flex:1"><p class="small">Cada fase mostra um <b>desenho de uma situação do dia a dia</b>, com um balão de fala. A pergunta muda em cada fase, por exemplo: <i>“O que a pessoa realmente espera ao dizer isso?”</i></p><p class="small">Leia o balão, olhe para as pessoas e escolha o que ela <b>quis dizer de verdade</b>.</p></div>
+    </div>
+    <p class="cap">Temas: pedir algo sem pedir, “seria interessante revisar”, “não precisa, imagina”, “quebrar o galho” e mais.</p>
+  </div>
+
+  <div class="win">
+    <div class="row" style="align-items:center">
+      <i data-sprite="cartucho_voz" data-escala="5"></i>
+      <div><h2 class="sec" style="margin:0">Detetive Vocal</h2><p class="small"><span class="chip" style="background:var(--sky)">7 FASES · VÍDEO</span></p></div>
+    </div>
+    <div class="row" style="margin-top:3mm">
+      <div style="flex:1.1"><div class="box frame"><img class="shot" src="img/video.png" alt="Fase do Detetive Vocal"></div></div>
+      <div style="flex:1"><p class="small">Os vídeos mostram <b>a mesma frase</b> falada de jeitos diferentes. Em cada um, uma palavra é dita com <b>mais força</b>, e isso muda o sentido.</p><p class="small">O vídeo se repete sozinho. Ouça com atenção e responda: <b>“O que a pessoa quis dizer?”</b></p></div>
+    </div>
+    <div class="box box--butter small" style="margin-top:3mm">Ligue o <b>som</b> do computador. Se o vídeo ficar mudo, aperte qualquer tecla ou clique uma vez na página: o navegador só libera o som depois disso.</div>
+  </div>
+  <div class="rodape"><span>05 · Os dois cartuchos</span><span class="pg">07</span></div>
+</section>
+
+<!-- ================= 06 TELA DE PERGUNTA ================= -->
+<section class="page">
+  <div class="hud">
+    <div class="box fase rotulo">FASE <span class="diamantes"><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="atual"></i><i></i><i></i><i></i><i></i><i></i><i></i></span> 06</div>
+    <div class="box titulo-cap rotulo">A tela de pergunta</div>
+  </div>
+
+  <div class="win">
+    <div class="anotada box frame">
+      <img class="shot" src="img/pergunta.png" alt="Tela de pergunta com marcações">
+      <span class="pin" style="left:12%;top:6%">1</span>
+      <span class="pin" style="left:42%;top:6%">2</span>
+      <span class="pin" style="left:93.5%;top:13.5%">3</span>
+      <span class="pin" style="left:6%;top:16%">4</span>
+      <span class="pin" style="left:4%;top:73%">5</span>
+      <span class="pin" style="left:57.5%;top:19%">6</span>
+      <span class="pin" style="left:57.5%;top:82%">7</span>
+      <span class="pin" style="left:20%;top:93.5%">8</span>
+      <span class="pin" style="left:71%;top:93.5%">9</span>
+    </div>
+  </div>
+
+  <div class="win legenda">
+    <div><span class="pin">1</span><p><b>Fase.</b> Os losangos mostram em que fase você está (de 1 a 7).</p></div>
+    <div><span class="pin">2</span><p><b>Cartucho</b> que está sendo jogado.</p></div>
+    <div><span class="pin">3</span><p><b>Conexão.</b> FPGA ONLINE = console ligado; SIMULAÇÃO = sem console.</p></div>
+    <div><span class="pin">4</span><p><b>Situação.</b> A imagem ou o vídeo da fase.</p></div>
+    <div><span class="pin">5</span><p><b>Pergunta do Lumi</b>, escrita aos poucos, como num diálogo.</p></div>
+    <div><span class="pin">6</span><p><b>Respostas.</b> A cor do número é a cor do botão do controle.</p></div>
+    <div><span class="pin">7</span><p><b>Lembrete</b> de que ficar perto do sensor vale mais.</p></div>
+    <div><span class="pin">8</span><p><b>Nível e pontuação.</b> A barra enche com o XP. As marcas amarelas são os níveis.</p></div>
+    <div><span class="pin">9</span><p><b>Sensor.</b> A distância medida e o multiplicador (×1.0 a ×2.0).</p></div>
+  </div>
+
+  <div class="box box--mint dialogo">
+    <div class="retrato" style="background:var(--paper)"><i data-sprite="lumi" data-escala="3"></i></div>
+    <p class="small" style="flex:1"><b>Como responder:</b> leia (ou ouça) com calma, pense na resposta, <b>chegue perto do sensor</b> o quanto você tiver de certeza e aperte o botão da cor certa. Não tem tempo limite!</p>
+  </div>
+  <div class="rodape"><span>06 · A tela de pergunta</span><span class="pg">08</span></div>
+</section>
+
+<!-- ================= 07 SENSOR ================= -->
+<section class="page">
+  <div class="hud">
+    <div class="box fase rotulo">FASE <span class="diamantes"><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="atual"></i><i></i><i></i><i></i><i></i><i></i></span> 07</div>
+    <div class="box titulo-cap rotulo">O sensor de certeza</div>
+  </div>
+
+  <div class="win dialogo">
+    <div class="retrato"><i data-sprite="lumi" data-escala="3"></i></div>
+    <div class="fala">Lembra do sensor? Ele transforma a sua <b>certeza</b> em pontos. Quanto mais perto você estiver quando apertar o botão, <b>mais XP</b> um acerto vale. Errar não tira pontos de ninguém.</div>
+  </div>
+
+  <div class="win">
+    <h2 class="sec">Quanto mais certeza, mais perto</h2>
+    <div class="regua">
+      <div class="sensor"><i data-sprite="sensor" data-escala="5"></i></div>
+      <div class="zona" style="background:var(--mint)"><span class="rotulo cm">PERTO · até 29 cm</span><span class="x">×2.0</span><span class="small">Tenho certeza!</span></div>
+      <div class="zona" style="background:var(--butter)"><span class="rotulo cm">MÉDIO · 30 a 59 cm</span><span class="x">×1.5</span><span class="small">Acho que sim</span></div>
+      <div class="zona" style="background:var(--rose)"><span class="rotulo cm">LONGE · 60 cm ou mais</span><span class="x">×1.0</span><span class="small">Não sei bem</span></div>
+    </div>
+  </div>
+
+  <div class="win">
+    <h2 class="sec">Quantos pontos vale cada resposta</h2>
+    <table>
+      <tr><th>Distância</th><th>Confiança</th><th>Se acertar</th><th>Se errar</th></tr>
+      <tr><td><span class="chip" style="background:var(--mint)">PERTO</span> até 29 cm</td><td>Alta</td><td><b>+20 XP</b></td><td>0 XP</td></tr>
+      <tr><td><span class="chip" style="background:var(--butter)">MÉDIO</span> 30–59 cm</td><td>Média</td><td><b>+15 XP</b></td><td>0 XP</td></tr>
+      <tr><td><span class="chip" style="background:var(--rose)">LONGE</span> 60 cm ou mais</td><td>Baixa</td><td><b>+10 XP</b></td><td>0 XP</td></tr>
+      <tr><td><span class="chip" style="background:var(--paper-2)">SEM ECO</span> sensor não leu</td><td>—</td><td><b>+10 XP</b></td><td>0 XP</td></tr>
+    </table>
+    <p class="small" style="margin-top:3mm">O máximo em uma partida é <b>140 XP</b>: 7 acertos, todos bem pertinho (7 × 20).</p>
+  </div>
+
+  <div class="grid2">
+    <div class="box box--sky small"><b class="rotulo" style="font-size:9pt">No rodapé da tela</b><br>Os 3 blocos ao lado de <b>SENSOR</b> acendem conforme você chega perto, e o número mostra o multiplicador da hora.</div>
+    <div class="box box--butter small"><b class="rotulo" style="font-size:9pt">Dica do mediador</b><br>Converse sobre a escolha de distância: ela mostra como o jogador avalia a própria certeza, não só se acertou.</div>
+  </div>
+  <div class="rodape"><span>07 · O sensor de certeza</span><span class="pg">09</span></div>
+</section>
+
+<!-- ================= 08 ACERTOU / QUASE ================= -->
+<section class="page">
+  <div class="hud">
+    <div class="box fase rotulo">FASE <span class="diamantes"><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="atual"></i><i></i><i></i><i></i><i></i></span> 08</div>
+    <div class="box titulo-cap rotulo">Acertou ou quase?</div>
+  </div>
+
+  <div class="win">
+    <div class="row" style="align-items:center;margin-bottom:3mm"><i data-sprite="check" data-escala="4"></i><h2 class="sec" style="margin:0">Acertou!</h2></div>
+    <div class="box frame" style="width:80%;margin:var(--px) auto"><img class="shot" src="img/acerto.png" alt="Tela de acerto"></div>
+    <p class="small" style="margin-top:3mm">A janela com moldura verde mostra quantos <b>XP</b> você ganhou e a que distância estava. A barra de pontuação no rodapé enche bloco a bloco.</p>
+  </div>
+
+  <div class="win">
+    <div class="row" style="align-items:center;margin-bottom:3mm"><i data-sprite="coracao" data-escala="4"></i><h2 class="sec" style="margin:0">Quase! Vamos tentar a próxima</h2></div>
+    <div class="box frame" style="width:80%;margin:var(--px) auto"><img class="shot" src="img/erro.png" alt="Tela de quase"></div>
+    <p class="small" style="margin-top:3mm">Quando a resposta não é a esperada, aparece um coração e uma moldura rosa clara. Não há som alto nem tela tremendo. É só seguir para a próxima.</p>
+  </div>
+
+  <div class="box box--butter dica small"><span class="tecla t1">1</span><p>Nas duas telas, aperte <b>qualquer botão</b> para continuar quando estiver pronto. Esse é um bom momento para o mediador conversar: <i>“Por que você escolheu essa?”</i></p></div>
+  <div class="rodape"><span>08 · Acertou ou quase?</span><span class="pg">10</span></div>
+</section>
+
+<!-- ================= 09 FIM E NÍVEIS ================= -->
+<section class="page">
+  <div class="hud">
+    <div class="box fase rotulo">FASE <span class="diamantes"><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="atual"></i><i></i><i></i><i></i></span> 09</div>
+    <div class="box titulo-cap rotulo">Fim de jogo e níveis</div>
+  </div>
+
+  <div class="win">
+    <div class="box frame"><img class="shot" src="img/fim.png" alt="Tela de fim de jogo"></div>
+    <p class="small" style="margin-top:3mm">Depois da fase 7, aparece o resumo: seu <b>título</b>, a barra de XP, as <b>estrelas</b> de cada fase, o total de acertos e a distância média. Aperte qualquer botão para voltar à escolha de cartucho e jogar de novo.</p>
+  </div>
+
+  <div class="win">
+    <h2 class="sec">Os 4 níveis</h2>
+    <table>
+      <tr><th style="width:18%">Nível</th><th>Título</th><th style="width:24%">XP na partida</th></tr>
+      <tr><td><span class="chip" style="background:var(--butter)">NV. 1</span></td><td>Explorador Iniciante</td><td>0 a 34</td></tr>
+      <tr><td><span class="chip" style="background:var(--butter)">NV. 2</span></td><td>Observador Atento</td><td>35 a 69</td></tr>
+      <tr><td><span class="chip" style="background:var(--butter)">NV. 3</span></td><td>Comunicador Confiante</td><td>70 a 104</td></tr>
+      <tr><td><span class="chip" style="background:var(--butter)">NV. 4</span></td><td><b>Mestre da Prosódia</b></td><td>105 a 140</td></tr>
+    </table>
+  </div>
+
+  <div class="grid2">
+    <div class="box small">
+      <b class="rotulo" style="font-size:9pt">Cor das estrelas</b>
+      <p style="margin-top:1.5mm"><span class="chip" style="background:var(--mint-2)">&nbsp;</span> acertou perto &nbsp; <span class="chip" style="background:var(--yellow)">&nbsp;</span> acertou médio<br><span class="chip" style="background:var(--rose)">&nbsp;</span> acertou longe &nbsp; <span class="chip" style="background:var(--lilac)">&nbsp;</span> não acertou</p>
+    </div>
+    <div class="box box--mint small">
+      <b class="rotulo" style="font-size:9pt">Relatório no celular</b>
+      <p style="margin-top:1.5mm">Escaneie o <b>QR Code</b> com o celular (na mesma rede Wi-Fi) para ver a partida e tocar em <b>Compartilhar PDF</b>.</p>
+    </div>
+  </div>
+  <div class="rodape"><span>09 · Fim de jogo e níveis</span><span class="pg">11</span></div>
+</section>
+
+<!-- ================= 10 DIÁRIO (1) ================= -->
+<section class="page">
+  <div class="hud">
+    <div class="box fase rotulo" style="background:var(--sky)">MEDIADOR</div>
+    <div class="box titulo-cap rotulo">10 · Diário de Aventura</div>
+  </div>
+
+  <div class="win dialogo">
+    <div class="retrato"><i data-sprite="lumi" data-escala="3"></i></div>
+    <div class="fala">Cada partida fica guardada como um <b>save</b>. O <b>Diário de Aventura</b> mostra tudo em gráficos, para acompanhar a evolução ao longo das sessões. Abra pelo arquivo <b>ABRIR_DASHBOARD_WINDOWS.bat</b> ou pelo link no fim do jogo.</div>
+  </div>
+
+  <div class="win">
+    <h2 class="sec">Aba Partida</h2>
+    <div class="box frame" style="height:84mm;overflow:hidden"><img class="shot" src="img/dash_partida.png" alt="Diário de Aventura, aba Partida"></div>
+  </div>
+
+  <div class="win">
+    <ul class="lista small">
+      <li><b>Saves</b> (à esquerda): a lista de partidas. As etiquetas mostram a origem (<span class="chip" style="background:var(--mint)">FPGA</span> console ou <span class="chip" style="background:var(--lilac)">SIM</span> simulação) e <span class="chip" style="background:var(--rose)">INT</span> quando a partida foi interrompida.</li>
+      <li><b>Filtros</b> (no topo): mostre só um cartucho, uma origem ou um status.</li>
+      <li><b>Resumo</b>: XP, acertos, confiança média, distância média, tempo médio de resposta e duração.</li>
+      <li><b>Apelido e notas</b>: escreva, por exemplo, “Sessão 2 com a terapeuta” e suas observações. Clique em <b>SALVAR</b>.</li>
+      <li><b>Gráficos</b>: XP acumulado, distância em cada fase (com as faixas de confiança) e tempo de resposta.</li>
+      <li><b>Observações</b>: frases automáticas, feitas por regras fixas (sem IA), como “fase mais demorada”.</li>
+      <li><b>Fase a fase</b>: tabela com cada pergunta, a resposta certa e o resultado. Exporte com <b>BAIXAR CSV</b>.</li>
+    </ul>
+  </div>
+  <div class="rodape"><span>10 · Diário de Aventura</span><span class="pg">12</span></div>
+</section>
+
+<!-- ================= 10 DIÁRIO (2) ================= -->
+<section class="page">
+  <div class="hud">
+    <div class="box fase rotulo" style="background:var(--sky)">MEDIADOR</div>
+    <div class="box titulo-cap rotulo">10 · Diário de Aventura</div>
+  </div>
+
+  <div class="win">
+    <h2 class="sec">Aba Progresso</h2>
+    <div class="box frame" style="height:104mm;overflow:hidden"><img class="shot" src="img/dash_progresso.png" alt="Diário de Aventura, aba Progresso"></div>
+  </div>
+
+  <div class="win">
+    <ul class="lista small">
+      <li><b>Números gerais</b>: total de partidas, taxa de acerto, XP médio, melhor XP e <b>tendência</b> (subindo ou caindo).</li>
+      <li><b>XP por sessão</b>: a evolução das partidas completas, em ordem.</li>
+      <li><b>Taxa de acerto por modo</b>: compare os dois cartuchos.</li>
+      <li><b>Confiança nas respostas</b>: quantas vezes o jogador respondeu perto, médio ou longe, e quanto acertou em cada caso.</li>
+      <li><b>Mapa de dificuldade</b>: a porcentagem de acerto de cada pergunta. Rosa indica as perguntas mais difíceis, boas para conversar.</li>
+      <li><b>Exportar</b>: baixa um CSV com todas as rodadas filtradas. Ele abre direto no Excel em português.</li>
+    </ul>
+  </div>
+
+  <div class="grid2">
+    <div class="box box--mint small"><b class="rotulo" style="font-size:9pt">Ao vivo</b><br>Com o Diário aberto durante o jogo, o selo <b>AO VIVO</b> no topo mostra a partida que está acontecendo.</div>
+    <div class="box box--butter small"><b class="rotulo" style="font-size:9pt">Onde ficam os saves</b><br>Na pasta <code>sem5/dados/partidas</code>, um arquivo por partida. Faça uma cópia para guardar o histórico.</div>
+  </div>
+  <div class="rodape"><span>10 · Diário de Aventura</span><span class="pg">13</span></div>
+</section>
+
+<!-- ================= 11 OUTROS JEITOS ================= -->
+<section class="page">
+  <div class="hud">
+    <div class="box fase rotulo" style="background:var(--sky)">MEDIADOR</div>
+    <div class="box titulo-cap rotulo">11 · Outros jeitos de jogar</div>
+  </div>
+
+  <div class="win">
+    <h2 class="sec">As 3 opções de controle</h2>
+    
+    <table style="margin-top:2mm">
+      <tr><th style="width:12%">Opção</th><th style="width:30%">Controle</th><th>Quando usar</th></tr>
+      <tr><td><span class="tecla big t2">1</span></td><td>Controle do console</td><td>O jeito normal. Os botões ficam ligados ao console.</td></tr>
+      <tr><td><span class="tecla big t3">2</span></td><td>Joystick USB + console</td><td>Se o controle do console falhar. O console continua conferindo as respostas e o sensor funciona. Precisa de um fio a mais do cabo ao console.</td></tr>
+      <tr><td><span class="tecla big t1">3</span></td><td>Joystick USB sem console</td><td>Último recurso. O jogo roda só no computador; a distância é escolhida no painel <b>Debug</b> (tecla <span class="tecla">D</span>).</td></tr>
+    </table>
+  </div>
+
+  <div class="win">
+    <h2 class="sec">Joystick USB (estilo SNES)</h2>
+    <table>
+      <tr><th>Botão do joystick</th><th>Faz o mesmo que</th></tr>
+      <tr><td><b>Y · X · B · A</b></td><td><span class="tecla t1">1</span><span class="tecla t2">2</span><span class="tecla t3">3</span><span class="tecla t4">4</span></td></tr>
+      <tr><td><b>Select</b> ou <b>setas ← →</b></td><td><span class="tecla modo">MODO</span></td></tr>
+      <tr><td><b>Start</b></td><td><span class="tecla ini">INICIAR</span></td></tr>
+      <tr><td><b>L + R</b> juntos</td><td><span class="tecla rst">RESET</span></td></tr>
+    </table>
+    <p class="small" style="margin-top:2mm">Use Chrome ou Edge. Botões trocados? Aperte <span class="tecla">G</span> e depois <span class="tecla">C</span> para calibrar.</p>
+  </div>
+
+  <div class="win">
+    <h2 class="sec">Simulação: jogando pelo teclado</h2>
+    <table>
+      <tr><th>Tecla</th><th>O que faz</th></tr>
+      <tr><td><span class="tecla">I</span> ou <span class="tecla">Enter</span></td><td>Insere o cartucho / avança</td></tr>
+      <tr><td><span class="tecla">1</span>–<span class="tecla">4</span> ou clique</td><td>Escolhe a resposta</td></tr>
+      <tr><td><span class="tecla">M</span> · <span class="tecla">R</span></td><td>Troca de modo / interrompe · Recomeça</td></tr>
+      <tr><td><span class="tecla">D</span> · <span class="tecla">F</span></td><td>Painel Debug (distância simulada) · Medidor de FPS</td></tr>
+    </table>
+  </div>
+  <div class="rodape"><span>11 · Outros jeitos de jogar</span><span class="pg">14</span></div>
+</section>
+
+<!-- ================= 12 DÚVIDAS ================= -->
+<section class="page">
+  <div class="hud">
+    <div class="box fase rotulo">FASE <span class="diamantes"><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="feito"></i><i class="atual"></i></span> 12</div>
+    <div class="box titulo-cap rotulo">Dúvidas e cuidados</div>
+  </div>
+
+  <div class="win">
+    <h2 class="sec">Se algo der errado</h2>
+    <table class="small">
+      <tr><th style="width:38%">O que acontece</th><th>O que fazer</th></tr>
+      <tr><td>A página não abre</td><td>Veja se a janela preta do servidor está aberta e mostra “SERVIDOR LITERALMENTE 2.0 ONLINE”.</td></tr>
+      <tr><td>Aparece <b>SIMULAÇÃO</b> com o console ligado</td><td>Confira a porta COM, o cabo e feche outros programas que usam a porta (Tera Term, monitor serial).</td></tr>
+      <tr><td>Aparece <b>OFFLINE · LOCAL</b></td><td>A página foi aberta como arquivo. Use o endereço <code>localhost:8000</code>.</td></tr>
+      <tr><td>Vídeo sem som</td><td>Clique uma vez na página ou aperte uma tecla, e confira o volume.</td></tr>
+      <tr><td>Os botões não respondem</td><td>Espere a animação terminar. Se continuar, aperte <span class="tecla rst">RESET</span>.</td></tr>
+      <tr><td>“Porta ocupada”</td><td>Já existe um servidor aberto. Feche a outra janela e tente de novo.</td></tr>
+      <tr><td>A tela parece desatualizada</td><td>Recarregue com <span class="tecla">Ctrl</span>+<span class="tecla">F5</span>.</td></tr>
+    </table>
+  </div>
+
+  <div class="win">
+    <h2 class="sec">Pensado para ser confortável</h2>
+    <ul class="lista small">
+      <li>Nada pisca rápido: os avisos mudam no máximo uma vez por segundo.</li>
+      <li>Cores suaves, sem preto puro nem neon. O erro usa rosa claro, sem tremer a tela.</li>
+      <li>Se o computador estiver com <b>“reduzir movimento”</b> ligado, as animações são desligadas.</li>
+      <li>Não há tempo limite para responder. Pode pausar a conversa quando quiser.</li>
+      <li>Para parar no meio, aperte <span class="tecla modo">MODO</span> na pergunta. A partida fica salva como interrompida.</li>
+    </ul>
+  </div>
+
+  <div class="win dialogo">
+    <div class="retrato"><i data-sprite="lumi" data-escala="3"></i></div>
+    <div class="fala"><b>Dica final:</b> jogar junto é a melhor parte. Depois de cada fase, conversem sobre a situação. Não existe pressa, e cada “quase” é uma chance de aprender algo novo. Bom jogo!</div>
+  </div>
+  <div class="rodape"><span>12 · Dúvidas e cuidados</span><span class="pg">15</span></div>
+</section>
+
+<!-- ================= CONTRACAPA ================= -->
+<section class="page" style="justify-content:center;align-items:center;text-align:center">
+  <div class="win" style="width:150mm;padding:9mm 8mm">
+    <p class="rotulo" style="font-size:10pt">Fim de jogo · Manual do Usuário</p>
+    <p style="font-family:'Silk';font-weight:700;font-size:22pt;letter-spacing:.08em;text-shadow:3px 3px 0 var(--butter);margin:4mm 0">OBRIGADO POR JOGAR!</p>
+    <div style="display:flex;justify-content:center;gap:4mm;margin:2mm 0 4mm">
+      <i data-sprite="estrela" data-escala="4" data-troca="y:M"></i><i data-sprite="estrela" data-escala="4"></i><i data-sprite="estrela" data-escala="4" data-troca="y:r"></i><i data-sprite="estrela" data-escala="4" data-troca="y:M"></i><i data-sprite="estrela" data-escala="4"></i>
+    </div>
+    <p class="rotulo" style="font-size:10pt;margin-top:2mm"><b>Nossa equipe</b></p>
+    <div class="cartas">
+      <div class="carta"><div class="arte" style="background-color:var(--red)"><span class="tag">P1</span><img src="img/boneco_daniel.png" alt="Daniel"></div><div class="nome">DANIEL</div></div>
+      <div class="carta"><div class="arte" style="background-color:var(--green)"><span class="tag">P2</span><img src="img/boneco_gabriela.png" alt="Gabriela"></div><div class="nome">GABRIELA</div></div>
+      <div class="carta"><div class="arte" style="background-color:var(--blue)"><span class="tag">P3</span><img src="img/boneco_ana.png" alt="Ana"></div><div class="nome">ANA</div></div>
+    </div>
+    <p class="small">Feito com carinho pela equipe do LiteralMente</p>
+    <p class="rotulo" style="font-size:8.5pt;margin-top:3mm">PCS3645 · Laboratório Digital II · 2026</p>
+  </div>
+  <div style="margin-top:8mm"><i data-sprite="lumi" data-escala="6"></i></div>
+</section>
+
+<script src="../web/js/sprites.js"></script>
+<script>
+  document.documentElement.style.setProperty('--tile', `url(${Sprites.getSprite('tile', 3)})`);
+  Sprites.preencherSprites();
+</script>
+</body>
+</html>
