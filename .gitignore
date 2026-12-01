@@ -2,7 +2,7 @@
 /exp5_thiago/
 
 # Partidas registradas pelo servidor (dados de sessao, nao versionar)
-sem3/dados/partidas/
+sem*/dados/partidas/
 __pycache__/
 # Certificado HTTPS autoassinado gerado pelo servidor.py (contem chave privada)
 certs/
